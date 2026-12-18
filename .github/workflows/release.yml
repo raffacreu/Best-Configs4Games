@@ -38,6 +38,7 @@ jobs:
       - name: Publish GitHub Release (never leave draft)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
@@ -49,15 +50,14 @@ jobs:
 
           # Drop any orphan drafts for this tag (race from retargeted tags).
           # Drafts show as untagged-* URLs and confuse the public page.
-          mapfile -t DRAFT_IDS < <(
-            gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=50" \
-              --jq ".[] | select(.tag_name==\"${TAG}\" and .draft==true) | .id"
-          )
-          for id in "${DRAFT_IDS[@]:-}"; do
+          while read -r id; do
             [[ -n "$id" ]] || continue
             echo "Deleting orphan draft release id=${id}"
             gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/${id}"
-          done
+          done < <(
+            gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=50" \
+              --jq ".[] | select(.tag_name==\"${TAG}\" and .draft==true) | .id"
+          )
 
           cat > /tmp/release-notes.md <<EOF
           ## Best Configs4Games \`${TAG}\`
