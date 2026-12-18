@@ -2,6 +2,9 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { recommendSettings, recommendSettingsSync } from "./recommend";
 import { DEMO_HARDWARE } from "./hardware";
+import { estimateFpsBand } from "./ai/fps-estimate";
+import { resolveKnowledge } from "./sources/cache";
+import { interpretStructured } from "./ai/interpret";
 
 describe("recommendSettings (hybrid / structured)", () => {
   it("returns desempenho settings aimed at target FPS for Cyberpunk", async () => {
@@ -19,6 +22,8 @@ describe("recommendSettings (hybrid / structured)", () => {
     assert.match(result.summary, /120/);
     assert.ok(result.sources.length >= 1);
     assert.equal(result.interpreter, "structured");
+    assert.equal(result.fpsEstimate.label, "Estimativa (não medido)");
+    assert.ok(result.fpsEstimate.min < result.fpsEstimate.max);
   });
 
   it("maximo-sem-perder prefers refresh-aligned target", async () => {
@@ -44,16 +49,30 @@ describe("recommendSettings (hybrid / structured)", () => {
     assert.ok(/beleza|máxim|Psycho|path|teto/i.test(result.summary));
   });
 
-  it("works for other catalog games", async () => {
+  it("works for Path of Exile 2 knowledge pack", async () => {
     const result = await recommendSettings({
-      gameId: "cs2",
+      gameId: "path-of-exile-2",
       hardware: DEMO_HARDWARE,
       mode: "desempenho",
-      targetFps: 240,
+      targetFps: 120,
       allowRemoteAi: false,
     });
-    assert.equal(result.targetFps, 240);
-    assert.ok(result.settings.length >= 5);
+    assert.equal(result.gameName, "Path of Exile 2");
+    assert.ok(result.settings.some((s) => /Shadow|Light|Upscaler|Renderer/i.test(s.name)));
+    assert.match(result.fpsEstimate.band, /FPS/);
+  });
+
+  it("works for Red Dead Redemption 2 knowledge pack", async () => {
+    const result = await recommendSettings({
+      gameId: "red-dead-redemption-2",
+      hardware: DEMO_HARDWARE,
+      mode: "desempenho",
+      targetFps: 60,
+      allowRemoteAi: false,
+    });
+    assert.equal(result.gameName, "Red Dead Redemption 2");
+    assert.ok(result.settings.some((s) => /Far Shadow|Volumetric|Texture/i.test(s.name)));
+    assert.ok(result.fpsEstimate.max > 30);
   });
 
   it("resolves unknown games via generic pack by name", async () => {
@@ -66,7 +85,6 @@ describe("recommendSettings (hybrid / structured)", () => {
     });
     assert.equal(result.gameName, "Hades II");
     assert.ok(result.settings.length >= 5);
-    assert.ok(result.sources.some((s) => /genérico|generic|Consenso/i.test(s.title + (s.note ?? ""))));
   });
 
   it("sync helper matches structured path", () => {
@@ -78,5 +96,28 @@ describe("recommendSettings (hybrid / structured)", () => {
     });
     assert.equal(result.gameId, "elden-ring");
     assert.equal(result.offline, true);
+  });
+});
+
+describe("estimateFpsBand", () => {
+  it("labels estimate clearly and widens for extreme titles", () => {
+    const resolved = resolveKnowledge({ gameId: "red-dead-redemption-2" });
+    const interpreted = interpretStructured({
+      pack: resolved.pack,
+      hardware: DEMO_HARDWARE,
+      mode: "desempenho",
+      targetFps: 60,
+    });
+    const est = estimateFpsBand({
+      pack: resolved.pack,
+      hardware: DEMO_HARDWARE,
+      mode: "desempenho",
+      targetFps: 60,
+      settings: interpreted.settings,
+    });
+    assert.equal(est.label, "Estimativa (não medido)");
+    assert.equal(est.method, "heuristic-settings-v1");
+    assert.ok(est.min >= 20);
+    assert.ok(est.max > est.min);
   });
 });

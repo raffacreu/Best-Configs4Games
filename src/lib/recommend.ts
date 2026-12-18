@@ -15,8 +15,8 @@ import type {
 /**
  * Hybrid recommendation:
  * 1) Resolve public knowledge pack (seeded cache + generic fallback)
- * 2) Light interpreter (structured CPU path, optional free Groq if keyed)
- * Never requires a local GPU LLM.
+ * 2) Light interpreter: optional Ollama → optional Groq → structured CPU
+ * Never requires a GPU LLM.
  */
 export async function recommendSettings(input: {
   gameId?: string;
@@ -26,8 +26,9 @@ export async function recommendSettings(input: {
   hardware: HardwareProfile;
   mode: RecommendMode;
   targetFps?: number;
-  /** When false, skip remote free API even if GROQ_API_KEY is set. */
+  /** When false, skip Ollama/Groq even if configured. */
   allowRemoteAi?: boolean;
+  ollamaNumGpuOverride?: number;
 }): Promise<RecommendationResult> {
   if (!input.gameId && !input.gameName) {
     throw new Error("Informe gameId ou gameName");
@@ -59,6 +60,7 @@ export async function recommendSettings(input: {
           hardware: input.hardware,
           mode: input.mode,
           targetFps: targetFps || 60,
+          ollamaNumGpuOverride: input.ollamaNumGpuOverride,
         });
 
   const sources: RecommendationSource[] = [
@@ -77,9 +79,22 @@ export async function recommendSettings(input: {
       kind: "cache",
       note: `Atualizado em ${resolved.fetchedAt}`,
     },
+    {
+      id: "fps-estimate",
+      title: interpreted.fpsEstimate.label,
+      kind: "ai",
+      note: `${interpreted.fpsEstimate.band} · ${interpreted.fpsEstimate.method} · confiança ${interpreted.fpsEstimate.confidence}. ${interpreted.fpsEstimate.notes}`,
+    },
   ];
 
-  if (interpreted.interpreter === "remote-free") {
+  if (interpreted.interpreter === "ollama-local") {
+    sources.push({
+      id: "ollama-local",
+      title: `Ollama local (${interpreted.ollamaMeta?.model ?? "modelo"})`,
+      kind: "ai",
+      note: `Opcional · num_gpu=${interpreted.ollamaMeta?.numGpu ?? "?"} · ${interpreted.latencyMs ?? "?"}ms. Não é obrigatório; fallback estruturado se offline.`,
+    });
+  } else if (interpreted.interpreter === "remote-free") {
     sources.push({
       id: "groq-light",
       title: "Camada AI leve (Groq llama-3.1-8b-instant)",
@@ -91,7 +106,7 @@ export async function recommendSettings(input: {
       id: "structured-interpreter",
       title: "Interpretador estruturado (CPU)",
       kind: "ai",
-      note: "Sem LLM local; funciona offline e em GPUs <8 GB VRAM.",
+      note: "Sem LLM; funciona offline e em GPUs <8 GB VRAM.",
     });
   }
 
@@ -99,6 +114,7 @@ export async function recommendSettings(input: {
     mode: input.mode,
     targetFps,
     expectedFpsBand: interpreted.expectedFpsBand,
+    fpsEstimate: interpreted.fpsEstimate,
     summary: interpreted.summary,
     settings: interpreted.settings,
     hardwareTier: hardwareTier(input.hardware),
@@ -107,6 +123,7 @@ export async function recommendSettings(input: {
     interpreter: interpreted.interpreter,
     sources,
     offline: interpreted.interpreter === "structured",
+    latencyMs: interpreted.latencyMs,
   };
 }
 
@@ -134,6 +151,7 @@ export function recommendSettingsSync(input: {
     mode: input.mode,
     targetFps,
     expectedFpsBand: interpreted.expectedFpsBand,
+    fpsEstimate: interpreted.fpsEstimate,
     summary: interpreted.summary,
     settings: interpreted.settings,
     hardwareTier: hardwareTier(input.hardware),

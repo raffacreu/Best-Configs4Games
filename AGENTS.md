@@ -17,9 +17,12 @@ Primary user: CachyOS / Linux gamer. Windows support is designed for later (see 
 - Next.js (App Router) + TypeScript + Tailwind
 - Portuguese UI copy (`pt-BR`)
 - Hybrid recommend: `src/lib/sources/*` + `src/lib/ai/interpret.ts` + `src/lib/recommend.ts`
+- FPS estimate: `src/lib/ai/fps-estimate.ts` (heuristic, labeled “não medido”)
 - Search: `src/lib/search.ts` → `/api/games/search`
 - Hardware probe: Linux best-effort + demo fallback (`src/lib/hardware.ts`)
-- Optional free remote AI: `GROQ_API_KEY` (Groq llama-3.1-8b-instant); graceful offline fallback
+- Optional local AI: Ollama CPU-first (`BCG_USE_OLLAMA`, `OLLAMA_MODEL`, `OLLAMA_NUM_GPU=0`)
+- Optional free remote AI: `GROQ_API_KEY` (Groq); graceful offline fallback
+- Showcase packs: Cyberpunk, **Path of Exile 2**, **Red Dead Redemption 2**, plus Elden Ring / CS2 / BG3
 
 ## Commands
 

@@ -1,4 +1,4 @@
-import type { RecommendMode, SettingRecommendation } from "../types";
+import type { FpsEstimate, RecommendMode, SettingRecommendation } from "../types";
 
 /** One cited public/community knowledge unit used to drive settings. */
 export type SourceCitation = {
@@ -54,5 +54,8 @@ export type InterpretedSettings = {
   settings: SettingRecommendation[];
   summary: string;
   expectedFpsBand: string;
-  interpreter: "structured" | "remote-free";
+  fpsEstimate: FpsEstimate;
+  interpreter: "structured" | "remote-free" | "ollama-local";
+  latencyMs?: number;
+  ollamaMeta?: { model: string; numGpu: number; host: string };
 };

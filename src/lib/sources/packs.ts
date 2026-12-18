@@ -1,4 +1,5 @@
 import type { GameKnowledgePack } from "./types";
+import { POE2_RDR2_PACKS } from "./packs-poe2-rdr2";
 
 /**
  * Seeded public-knowledge packs for the beta.
@@ -1007,6 +1008,7 @@ export const KNOWLEDGE_PACKS: GameKnowledgePack[] = [
       },
     },
   },
+  ...POE2_RDR2_PACKS,
 ];
 
 export function findPackById(id: string): GameKnowledgePack | undefined {

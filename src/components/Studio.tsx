@@ -219,7 +219,7 @@ export function Studio() {
                 id="game-search"
                 type="search"
                 autoComplete="off"
-                placeholder="Ex.: Cyberpunk, Elden Ring, CS2…"
+                placeholder="Ex.: Path of Exile 2, RDR2, Cyberpunk…"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 className="w-full bg-transparent px-2 py-3 font-display text-2xl text-ink outline-none placeholder:text-faint sm:text-3xl"
@@ -423,11 +423,29 @@ export function Studio() {
               </div>
               {result && (
                 <div className="font-mono text-xs text-faint">
-                  {result.interpreter} · tier {result.hardwareTier} ·{" "}
-                  {result.expectedFpsBand}
+                  {result.interpreter} · tier {result.hardwareTier}
+                  {result.latencyMs != null ? ` · ${result.latencyMs}ms` : ""}
                 </div>
               )}
             </div>
+
+            {result?.fpsEstimate && (
+              <div
+                className="mt-4 rounded-xl border border-line bg-[var(--bg-soft)] px-4 py-3"
+                role="status"
+              >
+                <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-faint">
+                  {result.fpsEstimate.label}
+                </p>
+                <p className="mt-1 font-display text-2xl tracking-wide text-accent">
+                  {result.fpsEstimate.band}
+                </p>
+                <p className="mt-1 text-xs text-muted">
+                  Confiança {result.fpsEstimate.confidence} ·{" "}
+                  {result.fpsEstimate.method}. Não é medição de frame time.
+                </p>
+              </div>
+            )}
 
             {recLoading && (
               <p className="scan-pulse mt-6 font-mono text-sm text-accent">

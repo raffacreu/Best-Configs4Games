@@ -67,16 +67,29 @@ export type RecommendationSource = {
   note?: string;
 };
 
+/** Honest FPS band — estimate only, never a measurement. */
+export type FpsEstimate = {
+  min: number;
+  max: number;
+  band: string;
+  label: string;
+  method: "heuristic-settings-v1";
+  confidence: "low" | "medium";
+  notes: string;
+};
+
 export type RecommendationResult = {
   mode: RecommendMode;
   targetFps: number;
   expectedFpsBand: string;
+  fpsEstimate: FpsEstimate;
   summary: string;
   settings: SettingRecommendation[];
   hardwareTier: "entry" | "mid" | "high" | "ultra";
   gameName: string;
   gameId: string;
-  interpreter: "structured" | "remote-free";
+  interpreter: "structured" | "remote-free" | "ollama-local";
   sources: RecommendationSource[];
   offline: boolean;
+  latencyMs?: number;
 };

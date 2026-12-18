@@ -6,3 +6,4 @@
 | [0002](0002-recommendation-model.md) | Practical settings + hardware-tied rationale |
 | [0003](0003-hybrid-sources-light-ai.md) | Public sources + cache + light AI (no GPU LLM) |
 | [0004](0004-search-and-favorites.md) | Type-to-search + favorites; defer auto detection |
+| [0005](0005-ollama-optional-fps-estimate.md) | Optional Ollama (CPU-first) + honest FPS estimate |

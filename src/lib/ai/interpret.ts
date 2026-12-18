@@ -1,3 +1,10 @@
+import { estimateFpsBand } from "./fps-estimate";
+import {
+  isOllamaEnabled,
+  ollamaChatJson,
+  ollamaConfigSummary,
+  ollamaIsReachable,
+} from "./ollama";
 import { hardwareTier } from "../hardware";
 import type {
   HardwareProfile,
@@ -10,6 +17,93 @@ function clampTarget(fps: number): number {
   if (!Number.isFinite(fps) || fps < 30) return 60;
   if (fps > 360) return 360;
   return Math.round(fps);
+}
+
+function buildPrompt(input: {
+  pack: GameKnowledgePack;
+  hardware: HardwareProfile;
+  mode: RecommendMode;
+  targetFps: number;
+  tier: ReturnType<typeof hardwareTier>;
+}): { system: string; user: string } {
+  const modeLabel =
+    input.mode === "desempenho"
+      ? "Desempenho"
+      : input.mode === "maximo-sem-perder"
+        ? "Máximo sem perder FPS"
+        : "Máximo gráfico";
+
+  const baseline = input.pack.modes[input.mode].settings.map((s) => ({
+    name: s.name,
+    value: s.byTier[input.tier],
+    rationale: s.why,
+  }));
+
+  return {
+    system:
+      'Responda APENAS um objeto JSON com chaves "summary" (string curta em pt-BR) e "settings" (array). Cada setting: name, value, rationale. Sem reticências.',
+    user: `Ajuste a baseline ao hardware. Mantenha os MESMOS name do JSON abaixo; mude value só se VRAM/FPS exigir.
+
+Jogo: ${input.pack.name}
+Modo: ${modeLabel}
+FPS alvo: ${input.mode === "maximo-grafico" ? "ignorar" : input.targetFps}
+GPU: ${input.hardware.gpu} | VRAM: ${input.hardware.vramGb ?? "?"} GB | tier: ${input.tier}
+Se VRAM < 8: baixe texturas Ultra e efeitos extremos em desempenho.
+
+baseline_json=${JSON.stringify({ summary: input.pack.modes[input.mode].summaryHint, settings: baseline })}`,
+  };
+}
+
+type RemoteJson = {
+  summary?: string;
+  settings?: SettingRecommendation[];
+  expectedFpsBand?: string;
+};
+
+function llmQualityOk(
+  settings: SettingRecommendation[],
+  summary: string,
+  minSettings: number,
+): boolean {
+  if (settings.length < Math.min(3, minSettings)) return false;
+  if (!summary || /^(\.\.\.|…)$/.test(summary.trim())) return false;
+  const bad = settings.filter(
+    (s) =>
+      !s.name?.trim() ||
+      !s.value?.trim() ||
+      /^(\.\.\.|…)$/.test(s.name.trim()) ||
+      /^(\.\.\.|…)$/.test(s.value.trim()),
+  );
+  return bad.length === 0;
+}
+
+function parseLlmSettings(
+  raw: string,
+  fallback: InterpretedSettings,
+  interpreter: InterpretedSettings["interpreter"],
+  latencyMs?: number,
+): InterpretedSettings | null {
+  try {
+    const parsed = JSON.parse(raw) as RemoteJson;
+    if (!parsed.settings?.length) return null;
+    const settings = parsed.settings.map((s) => ({
+      name: String(s.name),
+      value: String(s.value),
+      rationale: String(s.rationale ?? ""),
+    }));
+    const summary = parsed.summary?.trim() || fallback.summary;
+    if (!llmQualityOk(settings, summary, fallback.settings.length)) return null;
+    return {
+      settings,
+      summary,
+      expectedFpsBand: fallback.expectedFpsBand,
+      fpsEstimate: fallback.fpsEstimate,
+      interpreter,
+      latencyMs,
+    };
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -30,7 +124,6 @@ export function interpretStructured(input: {
   const settings: SettingRecommendation[] = guidance.settings.map((row) => {
     let value = row.byTier[tier];
 
-    // Light hardware shaping without a neural net.
     if (lowVram && /texture|textura/i.test(row.name) && tier !== "entry") {
       value = row.byTier.mid;
     }
@@ -38,16 +131,18 @@ export function interpretStructured(input: {
       input.mode === "maximo-sem-perder" &&
       input.targetFps >= 120 &&
       row.cost === "extreme" &&
-      /ray tracing|path tracing/i.test(row.name) &&
+      /ray tracing|path tracing|far shadow|volumetric/i.test(row.name) &&
       tier !== "ultra"
     ) {
-      value = "Desligado";
+      value = /desligado|baixo|low|médio|medium/i.test(row.byTier.entry)
+        ? row.byTier.entry
+        : "Desligado / Baixo";
     }
     if (
       input.mode === "desempenho" &&
       input.targetFps >= 144 &&
       row.cost === "high" &&
-      /crowd|multid[aã]o|foliage|grass|particle|efeito/i.test(row.name)
+      /crowd|multid[aã]o|foliage|grass|particle|efeito|lights|fur/i.test(row.name)
     ) {
       value = tier === "ultra" ? row.byTier.mid : row.byTier.entry;
     }
@@ -64,11 +159,13 @@ export function interpretStructured(input: {
     };
   });
 
-  const fpsHint =
-    input.pack.fpsHints?.[input.mode]?.[tier] ??
-    (input.mode === "maximo-grafico"
-      ? "variável (beleza > FPS)"
-      : `${Math.max(input.targetFps - 15, 30)}–${input.targetFps + 15} FPS`);
+  const fpsEstimate = estimateFpsBand({
+    pack: input.pack,
+    hardware: input.hardware,
+    mode: input.mode,
+    targetFps: input.targetFps,
+    settings,
+  });
 
   const summary =
     input.mode === "desempenho"
@@ -80,55 +177,75 @@ export function interpretStructured(input: {
   return {
     settings,
     summary,
-    expectedFpsBand: fpsHint,
+    expectedFpsBand: fpsEstimate.band,
+    fpsEstimate,
     interpreter: "structured",
   };
 }
 
-type RemoteJson = {
-  summary?: string;
-  expectedFpsBand?: string;
-  settings?: SettingRecommendation[];
-};
-
-/**
- * Optional free remote API (Groq). Only used when GROQ_API_KEY is set.
- * Never required — structured path always works offline.
- */
-export async function interpretWithOptionalRemote(input: {
+async function tryOllamaInterpret(input: {
   pack: GameKnowledgePack;
   hardware: HardwareProfile;
   mode: RecommendMode;
   targetFps: number;
-}): Promise<InterpretedSettings> {
-  const fallback = interpretStructured(input);
-  const key = process.env.GROQ_API_KEY?.trim();
-  if (!key) return fallback;
+  fallback: InterpretedSettings;
+  numGpuOverride?: number;
+}): Promise<InterpretedSettings | null> {
+  if (!isOllamaEnabled()) return null;
+  if (!(await ollamaIsReachable())) return null;
 
   const tier = hardwareTier(input.hardware);
-  const modeLabel =
-    input.mode === "desempenho"
-      ? "Desempenho"
-      : input.mode === "maximo-sem-perder"
-        ? "Máximo sem perder FPS"
-        : "Máximo gráfico";
+  const prompt = buildPrompt({ ...input, tier });
+  const result = await ollamaChatJson({
+    system: prompt.system,
+    user: prompt.user,
+    numGpuOverride: input.numGpuOverride,
+  });
+  if (!result.ok) return null;
 
-  const prompt = `Você é um interpretador leve de configs de PC. Responda APENAS JSON válido:
-{"summary":"...","expectedFpsBand":"...","settings":[{"name":"...","value":"...","rationale":"..."}]}
+  const cfg = ollamaConfigSummary();
+  const parsed = parseLlmSettings(
+    result.content,
+    input.fallback,
+    "ollama-local",
+    result.totalMs,
+  );
+  if (!parsed) return null;
 
-Jogo: ${input.pack.name}
-Modo: ${modeLabel}
-FPS alvo: ${input.mode === "maximo-grafico" ? "ignorar" : input.targetFps}
-Hardware: ${input.hardware.cpu} / ${input.hardware.gpu} / VRAM ${input.hardware.vramGb ?? "?"} GB / RAM ${input.hardware.ramGb} GB / ${input.hardware.refreshHz} Hz
-Tier: ${tier}
-Fontes (use como base, não invente knobs fora delas):
-${input.pack.citations.map((c) => `- ${c.title}: ${c.note}`).join("\n")}
-Baseline do cache:
-${input.pack.modes[input.mode].settings.map((s) => `- ${s.name}: ${s.byTier[tier]} (${s.why})`).join("\n")}
+  // Recompute FPS estimate from the LLM-chosen settings (honest band)
+  const fpsEstimate = estimateFpsBand({
+    pack: input.pack,
+    hardware: input.hardware,
+    mode: input.mode,
+    targetFps: input.targetFps,
+    settings: parsed.settings,
+  });
 
-Regras: português BR; nomes de settings reconhecíveis no jogo; sem LLM local; se VRAM < 8, evite texturas Ultra e RT pesado em desempenho.`;
+  return {
+    ...parsed,
+    expectedFpsBand: fpsEstimate.band,
+    fpsEstimate,
+    summary: `${parsed.summary} [Ollama ${result.model}, num_gpu=${result.numGpu}, ${result.totalMs}ms]`,
+    latencyMs: result.totalMs,
+    ollamaMeta: { model: result.model, numGpu: result.numGpu, host: cfg.host },
+  };
+}
+
+async function tryGroqInterpret(input: {
+  pack: GameKnowledgePack;
+  hardware: HardwareProfile;
+  mode: RecommendMode;
+  targetFps: number;
+  fallback: InterpretedSettings;
+}): Promise<InterpretedSettings | null> {
+  const key = process.env.GROQ_API_KEY?.trim();
+  if (!key) return null;
+
+  const tier = hardwareTier(input.hardware);
+  const prompt = buildPrompt({ ...input, tier });
 
   try {
+    const started = Date.now();
     const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       signal: AbortSignal.timeout(8000),
@@ -141,38 +258,57 @@ Regras: português BR; nomes de settings reconhecíveis no jogo; sem LLM local; 
         temperature: 0.2,
         response_format: { type: "json_object" },
         messages: [
-          {
-            role: "system",
-            content:
-              "Retorne só JSON com summary, expectedFpsBand e settings[]. Sem markdown.",
-          },
-          { role: "user", content: prompt },
+          { role: "system", content: prompt.system },
+          { role: "user", content: prompt.user },
         ],
       }),
     });
-
-    if (!res.ok) return fallback;
+    if (!res.ok) return null;
     const data = (await res.json()) as {
       choices?: Array<{ message?: { content?: string } }>;
     };
     const raw = data.choices?.[0]?.message?.content;
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw) as RemoteJson;
-    if (!parsed.settings?.length) return fallback;
-
-    return {
-      summary: parsed.summary?.trim() || fallback.summary,
-      expectedFpsBand: parsed.expectedFpsBand?.trim() || fallback.expectedFpsBand,
-      settings: parsed.settings.map((s) => ({
-        name: String(s.name),
-        value: String(s.value),
-        rationale: String(s.rationale ?? ""),
-      })),
-      interpreter: "remote-free",
-    };
+    if (!raw) return null;
+    const parsed = parseLlmSettings(raw, input.fallback, "remote-free", Date.now() - started);
+    if (!parsed) return null;
+    const fpsEstimate = estimateFpsBand({
+      pack: input.pack,
+      hardware: input.hardware,
+      mode: input.mode,
+      targetFps: input.targetFps,
+      settings: parsed.settings,
+    });
+    return { ...parsed, expectedFpsBand: fpsEstimate.band, fpsEstimate };
   } catch {
-    return fallback;
+    return null;
   }
+}
+
+/**
+ * Optional AI layer: Ollama (local, opt-in) → Groq (free remote) → structured.
+ * Structured path always works offline; GPU LLM is never required.
+ */
+export async function interpretWithOptionalRemote(input: {
+  pack: GameKnowledgePack;
+  hardware: HardwareProfile;
+  mode: RecommendMode;
+  targetFps: number;
+  /** Bench helper: force Ollama num_gpu (0=CPU). */
+  ollamaNumGpuOverride?: number;
+}): Promise<InterpretedSettings> {
+  const fallback = interpretStructured(input);
+
+  const ollama = await tryOllamaInterpret({
+    ...input,
+    fallback,
+    numGpuOverride: input.ollamaNumGpuOverride,
+  });
+  if (ollama) return ollama;
+
+  const groq = await tryGroqInterpret({ ...input, fallback });
+  if (groq) return groq;
+
+  return fallback;
 }
 
 export function resolveTargetFps(input: {

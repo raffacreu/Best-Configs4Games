@@ -1,15 +1,12 @@
 # todo.md
 
-## Now / beta 1.1
+## Now / beta 1.2
 
-- [x] Replace auto game list with type-to-search UX
-- [x] Favorites (localStorage)
-- [x] Hybrid sources + cache packs + light interpreter
-- [x] Optional GROQ_API_KEY path + offline fallback
-- [x] Brand redesign (mark, favicon, fonts, asphalt/signal-yellow)
-- [x] ADRs 0003 / 0004 + methodology refresh
-- [x] Unit tests for hybrid recommend
-- [x] Push to existing PR branch
+- [x] Optional Ollama interpreter (CPU-first, native install on Nero)
+- [x] Honest FPS estimate band in recommend + UI
+- [x] Knowledge packs + catalog: Path of Exile 2, Red Dead Redemption 2
+- [x] ADR 0005 + methodology refresh
+- [x] Bench CPU vs ~1GB GPU offload; document in internal report
 
 ## Next
 
@@ -18,10 +15,9 @@
 - [ ] Revisit Steam library discovery as optional secondary
 - [ ] Windows game discovery (Steam + Xbox PC)
 - [ ] Optional Tauri/Electron shell if packaging friction stays low
-- [ ] Refresh-rate aware “Máximo sem perder” presets UI (120/100/60 chips tied to monitor)
 
 ## Parked
 
 - Paid cloud sync for favorites
 - GPU vendor SDK hooks (NVAPI / ADL)
-- Local Ollama / heavy LLM path (explicitly rejected for VRAM &lt;8 GB users)
+- Required GPU LLM / heavy Ollama as default (rejected — VRAM for the game)

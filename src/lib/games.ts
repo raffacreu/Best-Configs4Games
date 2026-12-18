@@ -74,10 +74,48 @@ export const GAME_CATALOG: GameCatalogEntry[] = [
       "Crowd Density",
     ],
   },
+  {
+    id: "path-of-exile-2",
+    name: "Path of Exile 2",
+    steamAppId: 2694490,
+    genre: "ARPG",
+    engine: "Custom (GGG)",
+    demanding: "high",
+    settingKeys: [
+      "Renderer",
+      "Dynamic Resolution / Upscaler",
+      "Shadow Quality",
+      "Texture Quality",
+      "Water Quality",
+      "Lighting",
+      "Number of Lights",
+      "Engine Multithreading",
+    ],
+  },
+  {
+    id: "red-dead-redemption-2",
+    name: "Red Dead Redemption 2",
+    steamAppId: 1174180,
+    genre: "Mundo aberto / ação",
+    engine: "RAGE",
+    demanding: "extreme",
+    settingKeys: [
+      "Quality preset",
+      "Textures",
+      "Shadows",
+      "Far Shadow",
+      "Water quality",
+      "Volumetrics / Fog",
+      "MSAA / TAA / FSR",
+      "Geometry / Tree / Grass / Fur",
+    ],
+  },
 ];
 
 const DEMO_INSTALLED_IDS = new Set([
   "cyberpunk-2077",
+  "path-of-exile-2",
+  "red-dead-redemption-2",
   "elden-ring",
   "cs2",
 ]);

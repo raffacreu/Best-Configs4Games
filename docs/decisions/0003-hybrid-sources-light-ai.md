@@ -14,7 +14,8 @@ The first beta used hand-authored local heuristics as the main recommendation pa
 2. **Live public enrichment (optional):** Steam Store `storesearch` (no API key) for type-to-search hits beyond the seeded catalog.
 3. **Light interpretation layer** (`src/lib/ai/interpret.ts`):
    - **Default:** CPU-only structured interpreter that shapes pack baselines by hardware tier, target FPS, and VRAM (&lt;8 GB rules).
-   - **Optional:** free remote Groq (`llama-3.1-8b-instant`) when `GROQ_API_KEY` is set. Never required.
+   - **Optional local:** Ollama (CPU-first via `OLLAMA_NUM_GPU=0`) when `BCG_USE_OLLAMA` / `OLLAMA_MODEL` is set — see [0005](0005-ollama-optional-fps-estimate.md).
+   - **Optional remote:** free Groq (`llama-3.1-8b-instant`) when `GROQ_API_KEY` is set. Never required.
 4. **Do not** require Ollama, local GPU LLMs, or paid APIs for the app to work. Offline/demo always falls back to cached packs + structured interpreter.
 
 ## Sources documented in packs (examples)

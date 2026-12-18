@@ -13,7 +13,7 @@ Recomenda **gráficos de jogos** a partir do seu hardware e do nome do jogo que 
    - **Máximo sem perder** — beleza alta segurando 120 / 100 / 60 Hz
    - **Máximo gráfico** — beleza no teto
 
-Sem LLM local pesada / sem Ollama. GPUs com &lt;8 GB VRAM continuam suportadas. Ver [`docs/decisions/0003-hybrid-sources-light-ai.md`](docs/decisions/0003-hybrid-sources-light-ai.md).
+Ollama local é **opcional** (CPU-first, `OLLAMA_NUM_GPU=0`) — ver ADR 0005. Sem Ollama/Groq o interpretador estruturado + packs bastam. GPUs &lt;8 GB VRAM continuam suportadas. Packs de showcase: **Path of Exile 2**, **Red Dead Redemption 2**, Cyberpunk.
 
 ## Rodar local
 
@@ -24,14 +24,15 @@ npm run dev
 # (neste host de teste: http://127.0.0.1:3001)
 ```
 
-Opcional — interpretador remoto gratuito (Groq):
+Opcional — `.env.local` (ver `.env.example`):
 
 ```bash
 cp .env.example .env.local
-# edite GROQ_API_KEY=...
+# BCG_USE_OLLAMA=1 + OLLAMA_MODEL=qwen2.5:0.5b + OLLAMA_NUM_GPU=0
+# e/ou GROQ_API_KEY=...
 ```
 
-Sem a chave, o app usa só o interpretador estruturado + cache (offline/demo ok).
+Sem isso, o app usa só o interpretador estruturado + cache (offline/demo ok).
 
 ```bash
 npm test        # motor de recomendação
