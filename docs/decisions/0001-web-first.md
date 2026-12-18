@@ -1,6 +1,6 @@
 # ADR 0001 — Web first; desktop later
 
-**Status:** Accepted  
+**Status:** Superseded in part by [0010](0010-electron-desktop-shell.md) (desktop shell shipped)  
 **Date:** 2026-12-17
 
 ## Context

@@ -97,12 +97,122 @@ async function tryShell(cmd: string, args: string[]): Promise<string | null> {
   }
 }
 
+async function probeWindowsBestEffort(): Promise<HardwareProfile> {
+  const [
+    cpuRaw,
+    ramRaw,
+    gpuRaw,
+    osRaw,
+    resRaw,
+    nvidiaSmi,
+  ] = await Promise.all([
+    tryShell("powershell.exe", [
+      "-NoProfile",
+      "-Command",
+      "(Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty Name)",
+    ]),
+    tryShell("powershell.exe", [
+      "-NoProfile",
+      "-Command",
+      "[math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)",
+    ]),
+    tryShell("powershell.exe", [
+      "-NoProfile",
+      "-Command",
+      "(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -notmatch 'Microsoft Basic' } | Select-Object -First 1 | ForEach-Object { \"$($_.Name)|$($_.DriverVersion)|$([math]::Round($_.AdapterRAM/1GB,0))\" })",
+    ]),
+    tryShell("powershell.exe", [
+      "-NoProfile",
+      "-Command",
+      "(Get-CimInstance Win32_OperatingSystem).Caption",
+    ]),
+    tryShell("powershell.exe", [
+      "-NoProfile",
+      "-Command",
+      "Add-Type -AssemblyName System.Windows.Forms; $s=[System.Windows.Forms.Screen]::PrimaryScreen; if ($s) { \"$($s.Bounds.Width)x$($s.Bounds.Height)\" }",
+    ]),
+    tryShell("nvidia-smi", [
+      "--query-gpu=driver_version,memory.total",
+      "--format=csv,noheader,nounits",
+    ]),
+  ]);
+
+  const cpu = cpuRaw?.trim() || null;
+  const ramGb = ramRaw && Number.isFinite(Number(ramRaw)) ? Number(ramRaw) : null;
+  const distro = osRaw?.trim() || "Windows";
+  let gpu: string | null = null;
+  let driver: string | null = null;
+  let vramGb: number | null = null;
+
+  if (gpuRaw) {
+    const [name, drv, vram] = gpuRaw.split("|").map((p) => p.trim());
+    if (name) gpu = name;
+    if (drv) driver = drv;
+    if (vram && Number.isFinite(Number(vram)) && Number(vram) > 0) {
+      vramGb = Number(vram);
+    }
+  }
+
+  if (nvidiaSmi) {
+    const parts = nvidiaSmi.split(",").map((p) => p.trim());
+    if (parts[0]) driver = `NVIDIA ${parts[0]}`;
+    if (parts[1]) {
+      const mb = Number(parts[1]);
+      if (Number.isFinite(mb)) vramGb = Math.round(mb / 1024);
+    }
+  }
+
+  const resolution = resRaw?.match(/\d+x\d+/)?.[0] ?? null;
+
+  if (!gpu && !cpu) {
+    return {
+      ...DEMO_HARDWARE,
+      platform: "windows",
+      mangoHud: false,
+      notes: [
+        "Sonda Windows best-effort falhou — perfil demo.",
+        "No desktop app, PowerShell/CIM + nvidia-smi são usados quando disponíveis.",
+        ...DEMO_HARDWARE.notes,
+      ],
+    };
+  }
+
+  const notes = [
+    "Sonda Windows best-effort (PowerShell/CIM; sem PII).",
+    distro ? `SO: ${distro}` : "",
+    driver ? `Driver: ${driver}` : "",
+    resolution ? `Display: ${resolution}` : "",
+    "Vulkan/Hz/MangoHud: não confirmados nesta sonda Windows.",
+    "Steam Launch Options / Proton advice seguem o caminho Windows (DX12/Vulkan do launcher).",
+  ].filter(Boolean);
+
+  return {
+    source: "probe",
+    platform: "windows",
+    distro,
+    cpu: cpu ?? "CPU não identificada",
+    gpu: gpu ?? "GPU não identificada",
+    driver,
+    vramGb,
+    ramGb: ramGb ?? DEMO_HARDWARE.ramGb,
+    resolution,
+    refreshHz: DEMO_HARDWARE.refreshHz,
+    vulkan: false,
+    mangoHud: false,
+    notes,
+  };
+}
+
 /**
- * Best-effort hardware probe for Linux (CachyOS target).
+ * Best-effort hardware probe.
+ * Linux (CachyOS target) is deep; Windows is PowerShell/CIM best-effort.
  * No hostname/username — only machine graphics context.
  */
 export async function probeHardware(): Promise<HardwareProfile> {
   const platform = detectPlatform();
+  if (platform === "windows") {
+    return probeWindowsBestEffort();
+  }
   if (platform !== "linux") {
     return {
       ...DEMO_HARDWARE,
@@ -110,7 +220,7 @@ export async function probeHardware(): Promise<HardwareProfile> {
       mangoHud: false,
       notes: [
         ...DEMO_HARDWARE.notes,
-        `Plataforma detectada: ${platform}. Sonda nativa Linux; Windows virá depois.`,
+        `Plataforma detectada: ${platform}. Sonda nativa cobre Linux; Windows é best-effort.`,
       ],
     };
   }

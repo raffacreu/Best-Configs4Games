@@ -1,0 +1,38 @@
+# Maintainer: Best Configs4Games contributors
+pkgname=best-configs4games-bin
+pkgver=0.1.0.beta.2
+_appver=0.1.0-beta.2
+pkgrel=1
+pkgdesc="Bancada de FPS — recomendações de settings gráficos (desktop Electron)"
+arch=('x86_64')
+url="https://github.com/raffacreu/Best-Configs4Games"
+license=('LicenseRef-Proprietary')
+depends=('gtk3' 'nss' 'libxss' 'libnotify' 'xdg-utils')
+optdepends=(
+  'mangohud: opção de Launch Options no Steam'
+  'vulkan-tools: confirma Vulkan na sonda'
+  'ollama: interpretador local opcional (CPU-first)'
+)
+provides=('best-configs4games')
+conflicts=('best-configs4games')
+options=('!strip' '!debug')
+source=(
+  "Best-Configs4Games-${_appver}-linux-x64.AppImage::https://github.com/raffacreu/Best-Configs4Games/releases/download/v${_appver}/Best%20Configs4Games-${_appver}-linux-x64.AppImage"
+  "best-configs4games.desktop"
+  "best-configs4games.png"
+)
+noextract=("Best-Configs4Games-${_appver}-linux-x64.AppImage")
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+
+package() {
+  install -Dm755 "Best-Configs4Games-${_appver}-linux-x64.AppImage" \
+    "${pkgdir}/opt/best-configs4games/Best Configs4Games.AppImage"
+  install -Dm755 /dev/stdin "${pkgdir}/usr/bin/best-configs4games" <<'WRAP'
+#!/bin/sh
+exec "/opt/best-configs4games/Best Configs4Games.AppImage" "$@"
+WRAP
+  install -Dm644 best-configs4games.desktop \
+    "${pkgdir}/usr/share/applications/best-configs4games.desktop"
+  install -Dm644 best-configs4games.png \
+    "${pkgdir}/usr/share/icons/hicolor/256x256/apps/best-configs4games.png"
+}

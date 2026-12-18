@@ -1,0 +1,92 @@
+appId: games.bestconfigs4games.app
+productName: Best Configs4Games
+executableName: best-configs4games
+copyright: Copyright © Best Configs4Games
+directories:
+  output: dist/desktop
+  buildResources: desktop
+files:
+  - desktop/**/*
+  - package.json
+  - "!desktop/icons/icon.ico.png"
+# Full Next standalone (incl. node_modules) is copied in desktop/afterPack.cjs —
+# electron-builder's default FileSet filter drops nested node_modules.
+afterPack: desktop/afterPack.cjs
+asar: true
+electronLanguages:
+  - en
+  - pt-BR
+
+linux:
+  category: Utility
+  maintainer: Best Configs4Games <noreply@bestconfigs4games.local>
+  vendor: Best Configs4Games
+  syncDesktopName: true
+  synopsis: Recomendações de settings gráficos a partir do seu hardware
+  description: >-
+    Bancada de FPS para Linux e Windows — busca o jogo, sonda o hardware
+    e sugere configurações com fontes públicas.
+  desktop:
+    entry:
+      Name: Best Configs4Games
+      Comment: Recomendações de settings gráficos
+      Categories: Utility;Game;
+      StartupWMClass: best-configs4games
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64
+    - target: rpm
+      arch:
+        - x64
+    - target: dir
+      arch:
+        - x64
+  icon: desktop/icons/icon.png
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  icon: desktop/icons/icon.ico
+  artifactName: ${productName}-${version}-win-${arch}.${ext}
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Best Configs4Games
+  artifactName: ${productName}-${version}-setup-${arch}.${ext}
+portable:
+  artifactName: ${productName}-${version}-portable-${arch}.${ext}
+appImage:
+  artifactName: ${productName}-${version}-linux-x64.AppImage
+deb:
+  artifactName: ${productName}-${version}-linux-x64.${ext}
+  depends:
+    - libgtk-3-0
+    - libnotify4
+    - libnss3
+    - libxss1
+    - libxtst6
+    - xdg-utils
+    - libatspi2.0-0
+    - libuuid1
+rpm:
+  artifactName: ${productName}-${version}-linux-x64.${ext}
+  depends:
+    - libX11
+    - libXtst
+    - libXdamage
+    - libXrandr
+    - libxcb
+    - mesa-libgbm
+    - nss
+    - libnotify
+publish: null

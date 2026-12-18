@@ -11,3 +11,4 @@
 | [0007](0007-verified-graphics-menus.md) | Verified in-game graphics menus + upscaler |
 | [0008](0008-steam-launch-advice.md) | Steam Inicialização for any title |
 | [0009](0009-standalone-release.md) | Standalone Node release (not static export) |
+| [0010](0010-electron-desktop-shell.md) | Electron desktop shell (Windows + Linux) |

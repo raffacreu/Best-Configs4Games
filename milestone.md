@@ -1,18 +1,20 @@
-# Milestone — Beta 1.6 (ship docs + release)
+# Milestone — Beta 1.7 (desktop shell + installers)
 
-**Goal:** Repo completo no GitHub (README claro, PR #1 alinhada, artefato standalone tagueado).
+**Goal:** Usable desktop app window on Windows + Linux, with installers for popular Linux distros and Windows, documented and pushed on PR #1.
 
 ## In scope
 
-- [x] README pt-BR: produto, run, features, limites, metodologia
-- [x] PR #1 title/body atualizados ao produto atual
-- [x] `output: "standalone"` + `npm run release:pack` → tarball em `dist/`
-- [x] GitHub Release com tag + artefato + notas
-- [x] AGENTS / milestone / todo / ADRs atuais
+- [x] Electron shell wrapping Next.js standalone (loopback server + BrowserWindow)
+- [x] Linux: AppImage, `.deb`, Arch PKGBUILD / `.pkg.tar.zst`
+- [x] Windows: NSIS setup + portable via CI matrix (local wine optional)
+- [x] README install sections (Windows, Ubuntu/Debian, Arch/CachyOS, AppImage, rpm/CI)
+- [x] Windows best-effort hardware probe; Linux probe + Steam/Ollama paths preserved
+- [x] ADR 0010 + AGENTS / milestone / todo updates
+- [x] GitHub Actions desktop release workflow
 
 ## Definition of done
 
-1. Branch `cursor/best-configs4games-beta-8a25` pushed, árvore limpa
-2. README explica install/run do release
-3. Tag `v0.1.0-beta.1` + Release com `.tar.gz` + `.sha256`
-4. PR #1 descreve Steam init, menus, hold, Ollama opcional
+1. Branch `cursor/best-configs4games-beta-8a25` has desktop packaging committed
+2. Local Linux artifacts under store `media/releases/` (+ SHA256)
+3. README explains how to install on Windows / Ubuntu / Arch
+4. PR #1 updated; release workflow can attach desktop assets on tag

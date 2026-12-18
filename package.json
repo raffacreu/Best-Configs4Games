@@ -1,14 +1,21 @@
 {
   "name": "best-configs4games",
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.2",
   "private": true,
+  "description": "Bancada de FPS — recomendações de settings gráficos (web + desktop)",
+  "author": "Best Configs4Games",
+  "desktopName": "best-configs4games.desktop",
+  "main": "desktop/main.cjs",
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
     "test": "node --import tsx --test src/lib/recommend.test.ts src/lib/steam/launch-advice.test.ts",
-    "release:pack": "bash scripts/pack-release.sh"
+    "release:pack": "bash scripts/pack-release.sh",
+    "desktop": "electron .",
+    "desktop:dev": "BCG_USE_DEV_SERVER=1 BCG_DESKTOP_DEV=1 electron .",
+    "desktop:pack": "bash scripts/pack-desktop.sh"
   },
   "dependencies": {
     "next": "^16.5.3",
@@ -20,11 +27,18 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "electron": "^35.7.5",
+    "electron-builder": "^26.18.0",
     "eslint": "^9",
     "eslint-config-next": "^16.5.3",
     "postcss": "^8",
     "tailwindcss": "^3.4.1",
     "tsx": "^4.23.16",
     "typescript": "^5"
+  },
+  "allowScripts": {
+    "electron@35.7.5": true,
+    "esbuild@0.28.2": true,
+    "electron-winstaller@5.4.0": true
   }
 }
