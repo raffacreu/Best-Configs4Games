@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to pack/publish (e.g. v0.1.0-beta.1)"
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -13,6 +19,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          # For tag pushes, checkout the tag; for dispatch, checkout the named tag.
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
 
       - uses: actions/setup-node@v4
         with:
@@ -25,17 +35,30 @@ jobs:
           npm test
           npm run release:pack
 
-      - name: Publish GitHub Release
+      - name: Publish GitHub Release (never leave draft)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
           TGZ=$(ls dist/best-configs4games-*-standalone.tar.gz | head -1)
           SUM="${TGZ}.sha256"
           SHA=$(cut -d' ' -f1 "$SUM")
           BASE=$(basename "$TGZ")
           DIR="${BASE%.tar.gz}"
+
+          # Drop any orphan drafts for this tag (race from retargeted tags).
+          # Drafts show as untagged-* URLs and confuse the public page.
+          mapfile -t DRAFT_IDS < <(
+            gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=50" \
+              --jq ".[] | select(.tag_name==\"${TAG}\" and .draft==true) | .id"
+          )
+          for id in "${DRAFT_IDS[@]:-}"; do
+            [[ -n "$id" ]] || continue
+            echo "Deleting orphan draft release id=${id}"
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/${id}"
+          done
+
           cat > /tmp/release-notes.md <<EOF
           ## Best Configs4Games \`${TAG}\`
 
@@ -57,10 +80,29 @@ jobs:
 
           Detalhes: [README.md](https://github.com/raffacreu/Best-Configs4Games/blob/${TAG}/README.md).
           EOF
-          # Strip accidental leading spaces from the YAML-indented heredoc
           sed -i 's/^          //' /tmp/release-notes.md
-          gh release create "$TAG" "$TGZ" "$SUM" \
-            --title "${TAG} — beta standalone" \
-            --notes-file /tmp/release-notes.md \
-            --prerelease \
-            --verify-tag
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release ${TAG} already published — refreshing assets/notes"
+            gh release upload "$TAG" "$TGZ" "$SUM" --clobber
+            gh release edit "$TAG" \
+              --title "${TAG} — beta standalone" \
+              --notes-file /tmp/release-notes.md \
+              --prerelease \
+              --draft=false
+          else
+            # Explicit non-draft create (gh defaults to published; pin it).
+            gh release create "$TAG" "$TGZ" "$SUM" \
+              --title "${TAG} — beta standalone" \
+              --notes-file /tmp/release-notes.md \
+              --prerelease \
+              --latest=false \
+              --verify-tag
+            gh release edit "$TAG" --draft=false
+          fi
+
+          # Confirm public URL
+          URL=$(gh release view "$TAG" --json url,isDraft --jq '"\(.url) draft=\(.isDraft)"')
+          echo "Published: ${URL}"
+          echo "${URL}" | grep -q 'draft=false'
+          echo "${URL}" | grep -q "/releases/tag/${TAG}"
