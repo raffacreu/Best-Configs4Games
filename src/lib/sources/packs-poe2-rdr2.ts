@@ -11,13 +11,13 @@ export const POE2_RDR2_PACKS: GameKnowledgePack[] = [
     engine: "Custom (GGG)",
     settingKeys: [
       "Renderer",
-      "Dynamic Resolution / Upscaler",
+      "Upscaler",
       "Shadow Quality",
       "Texture Quality",
       "Water Quality",
       "Lighting",
       "Number of Lights",
-      "Engine Multithreading",
+      "Multithreading",
     ],
     citations: [
       {
@@ -59,7 +59,7 @@ export const POE2_RDR2_PACKS: GameKnowledgePack[] = [
             cost: "low",
           },
           {
-            name: "Dynamic Resolution / Upscaler",
+            name: "Upscaler",
             byTier: {
               entry: "Dynamic Resolution / FSR Performance",
               mid: "FSR Quality",
@@ -100,7 +100,7 @@ export const POE2_RDR2_PACKS: GameKnowledgePack[] = [
             cost: "high",
           },
           {
-            name: "Engine Multithreading",
+            name: "Multithreading",
             byTier: {
               entry: "Ligado",
               mid: "Ligado",
@@ -127,14 +127,14 @@ export const POE2_RDR2_PACKS: GameKnowledgePack[] = [
             cost: "low",
           },
           {
-            name: "Dynamic Resolution / Upscaler",
+            name: "Upscaler",
             byTier: {
               entry: "FSR Balanced",
               mid: "FSR Quality",
               high: "FSR Quality",
               ultra: "Off / Quality",
             },
-            why: "Upscaler garante o alvo de Hz em mapas densos.",
+            why: "Upscaler garante o meta de FPS em mapas densos.",
             cost: "low",
           },
           {
@@ -168,7 +168,7 @@ export const POE2_RDR2_PACKS: GameKnowledgePack[] = [
             cost: "high",
           },
           {
-            name: "Engine Multithreading",
+            name: "Multithreading",
             byTier: {
               entry: "Ligado",
               mid: "Ligado",
@@ -195,7 +195,7 @@ export const POE2_RDR2_PACKS: GameKnowledgePack[] = [
             cost: "low",
           },
           {
-            name: "Dynamic Resolution / Upscaler",
+            name: "Upscaler",
             byTier: {
               entry: "Quality",
               mid: "Off",
@@ -236,7 +236,7 @@ export const POE2_RDR2_PACKS: GameKnowledgePack[] = [
             cost: "extreme",
           },
           {
-            name: "Engine Multithreading",
+            name: "Multithreading",
             byTier: {
               entry: "Ligado",
               mid: "Ligado",
@@ -284,10 +284,10 @@ export const POE2_RDR2_PACKS: GameKnowledgePack[] = [
       "Shadows",
       "Far Shadow",
       "Water quality",
-      "Volumetrics / Fog",
-      "MSAA / TAA / FSR",
-      "Geometry / Tree quality",
-      "Grass / Fur",
+      "Volumetrics",
+      "Upscaler",
+      "Vegetação e geometria",
+      "Grama e pelagem",
     ],
     citations: [
       {
@@ -331,13 +331,13 @@ export const POE2_RDR2_PACKS: GameKnowledgePack[] = [
           },
           {
             name: "Quality preset",
-            byTier: { entry: "Médio", mid: "Médio / Favor Performance", high: "Alto", ultra: "Alto" },
+            byTier: { entry: "Médio", mid: "Médio", high: "Alto", ultra: "Alto" },
             why: "Preset médio/alto é o ponto de partida comunitário para FPS jogável.",
             cost: "medium",
           },
           {
             name: "Textures",
-            byTier: { entry: "Médio (half/full)", mid: "Alto (full)", high: "Ultra (full)", ultra: "Ultra (full)" },
+            byTier: { entry: "Médio", mid: "Alto", high: "Ultra", ultra: "Ultra" },
             why: "Texturas RDR2 são famintas por VRAM; ajuste ao orçamento.",
             cost: "medium",
           },
@@ -349,7 +349,7 @@ export const POE2_RDR2_PACKS: GameKnowledgePack[] = [
           },
           {
             name: "Far Shadow",
-            byTier: { entry: "Baixo", mid: "Baixo / Médio", high: "Médio", ultra: "Médio" },
+            byTier: { entry: "Baixo", mid: "Baixo", high: "Médio", ultra: "Médio" },
             why: "Far shadows são um dos maiores vilões DF/comunidade — corte primeiro.",
             cost: "extreme",
           },
@@ -360,32 +360,32 @@ export const POE2_RDR2_PACKS: GameKnowledgePack[] = [
             cost: "high",
           },
           {
-            name: "Volumetrics / Fog",
+            name: "Volumetrics",
             byTier: { entry: "Baixo", mid: "Médio", high: "Médio", ultra: "Alto" },
             why: "Volumetrics/fog pesam fill-rate; reduzir estabiliza forests.",
             cost: "extreme",
           },
           {
-            name: "MSAA / TAA / FSR",
+            name: "Upscaler",
             byTier: {
               entry: "TAA + FSR Quality",
               mid: "TAA + FSR Quality",
-              high: "TAA / FSR Quality",
+              high: "FSR Quality",
               ultra: "TAA High",
             },
             why: "Evite MSAA alto; FSR/TAA é o consenso para recuperar FPS.",
             cost: "low",
           },
           {
-            name: "Geometry / Tree / Grass / Fur",
-            byTier: { entry: "Baixo / Médio", mid: "Médio", high: "Médio / Alto", ultra: "Alto" },
+            name: "Vegetação e geometria",
+            byTier: { entry: "Baixo", mid: "Médio", high: "Médio", ultra: "Alto" },
             why: "Vegetação e fur batem CPU+GPU no open world.",
             cost: "high",
           },
         ],
       },
       "maximo-sem-perder": {
-        summaryHint: "Beleza alta sob o Hz alvo; far shadows e MSAA sob controle.",
+        summaryHint: "Beleza alta sob o meta de FPS; far shadows e MSAA sob controle.",
         settings: [
 
           {
@@ -401,7 +401,7 @@ export const POE2_RDR2_PACKS: GameKnowledgePack[] = [
           },
           {
             name: "Quality preset",
-            byTier: { entry: "Alto", mid: "Alto / Favor Quality", high: "Ultra", ultra: "Ultra" },
+            byTier: { entry: "Alto", mid: "Alto", high: "Ultra", ultra: "Ultra" },
             why: "Empurra preset e corta só o que quebra o refresh.",
             cost: "high",
           },
@@ -420,7 +420,7 @@ export const POE2_RDR2_PACKS: GameKnowledgePack[] = [
           {
             name: "Far Shadow",
             byTier: { entry: "Médio", mid: "Médio", high: "Alto", ultra: "Alto" },
-            why: "Far shadows sobem só se o alvo de Hz sobrar.",
+            why: "Far shadows sobem só se o meta de FPS sobrar.",
             cost: "extreme",
           },
           {
@@ -430,24 +430,24 @@ export const POE2_RDR2_PACKS: GameKnowledgePack[] = [
             cost: "high",
           },
           {
-            name: "Volumetrics / Fog",
+            name: "Volumetrics",
             byTier: { entry: "Médio", mid: "Alto", high: "Alto", ultra: "Ultra" },
             why: "Volumetrics altos vendem atmosfera se o FPS aguentar.",
             cost: "extreme",
           },
           {
-            name: "MSAA / TAA / FSR",
+            name: "Upscaler",
             byTier: {
               entry: "FSR Balanced",
               mid: "FSR Quality",
-              high: "TAA / FSR Quality",
+              high: "FSR Quality",
               ultra: "TAA High",
             },
-            why: "Upscaler/TAA segura o Hz; MSAA alto continua caro.",
+            why: "Upscaler/TAA segura a meta de FPS; MSAA alto continua caro.",
             cost: "low",
           },
           {
-            name: "Geometry / Tree / Grass / Fur",
+            name: "Vegetação e geometria",
             byTier: { entry: "Médio", mid: "Alto", high: "Alto", ultra: "Ultra" },
             why: "Vegetação alta com ajuste fino de CPU.",
             cost: "high",
@@ -500,24 +500,24 @@ export const POE2_RDR2_PACKS: GameKnowledgePack[] = [
             cost: "extreme",
           },
           {
-            name: "Volumetrics / Fog",
+            name: "Volumetrics",
             byTier: { entry: "Ultra", mid: "Ultra", high: "Ultra", ultra: "Ultra" },
             why: "Volumetrics no teto.",
             cost: "extreme",
           },
           {
-            name: "MSAA / TAA / FSR",
+            name: "Upscaler",
             byTier: {
-              entry: "TAA High / MSAA se VRAM sobrar",
-              mid: "TAA High / MSAA 2x",
-              high: "MSAA 4x / TAA",
-              ultra: "MSAA 4x / TAA",
+              entry: "TAA High",
+              mid: "TAA High",
+              high: "MSAA 4x",
+              ultra: "MSAA 4x",
             },
             why: "AA máximo para imagem limpa.",
             cost: "high",
           },
           {
-            name: "Geometry / Tree / Grass / Fur",
+            name: "Vegetação e geometria",
             byTier: { entry: "Ultra", mid: "Ultra", high: "Ultra", ultra: "Ultra" },
             why: "Mundo o mais denso possível.",
             cost: "extreme",

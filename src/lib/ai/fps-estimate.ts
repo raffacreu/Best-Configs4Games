@@ -4,6 +4,7 @@ import type {
   HardwareProfile,
   RecommendMode,
   SettingRecommendation,
+  TargetHoldStatus,
 } from "../types";
 import type { GameKnowledgePack } from "../sources/types";
 
@@ -20,7 +21,7 @@ const TIER_BASE: Record<
 };
 
 function valueLooksHeavy(value: string): boolean {
-  return /ultra|psycho|máximo|maximo|overdrive|ray.?trac|path.?trac|ligado|on|high|alto|8x|qualidade\s*máx/i.test(
+  return /ultra|psycho|máximo|maximo|overdrive|ray.?trac|path.?trac|ligado|on|high|alto|8x/i.test(
     value,
   );
 }
@@ -30,7 +31,9 @@ function valueLooksLight(value: string): boolean {
 }
 
 function upscalerBoost(settings: SettingRecommendation[]): number {
-  const up = settings.find((s) => /FSR|DLSS|upscaler|anti-?alias/i.test(s.name));
+  const up = settings.find((s) =>
+    /FSR|DLSS|upscaler|anti-?alias|dynamic resolution/i.test(s.name),
+  );
   if (!up) return 0;
   if (/performance/i.test(up.value)) return 28;
   if (/balanced|equilibrado/i.test(up.value)) return 18;
@@ -39,37 +42,34 @@ function upscalerBoost(settings: SettingRecommendation[]): number {
   return 6;
 }
 
-/**
- * Honest FPS band estimate from recommended settings + hardware.
- * Not a measurement — labeled for the UI.
- */
-export function estimateFpsBand(input: {
+function rawCenter(input: {
   pack: GameKnowledgePack;
   hardware: HardwareProfile;
   mode: RecommendMode;
   targetFps: number;
   settings: SettingRecommendation[];
-}): FpsEstimate {
+}): number {
   const tier = hardwareTier(input.hardware);
   const guidance = input.pack.modes[input.mode];
   let center = TIER_BASE[tier][input.pack.demanding];
 
-  // Mode intent
   if (input.mode === "desempenho") {
-    center = Math.min(center + 12, (input.targetFps || 60) + 20);
+    center = Math.min(center + 8, (input.targetFps || 60) + 12);
   } else if (input.mode === "maximo-sem-perder") {
-    center = Math.min(center, input.targetFps || input.hardware.refreshHz);
+    // Do not inflate toward the target — estimate from settings only, then compare
+    center = Math.min(center, (input.targetFps || 60) + 5);
   } else {
     center = Math.round(center * 0.55);
   }
 
-  // Penalty from setting costs that are still "heavy" in the recommendation
   let penalty = 0;
   for (const row of guidance.settings) {
     const chosen = input.settings.find((s) => s.name === row.name);
     if (!chosen) continue;
     if (valueLooksHeavy(chosen.value)) penalty += COST_PENALTY[row.cost];
-    else if (valueLooksLight(chosen.value)) penalty -= Math.round(COST_PENALTY[row.cost] * 0.35);
+    else if (valueLooksLight(chosen.value)) {
+      penalty -= Math.round(COST_PENALTY[row.cost] * 0.35);
+    }
   }
 
   center = center - penalty + upscalerBoost(input.settings);
@@ -79,7 +79,6 @@ export function estimateFpsBand(input: {
   else if (vram < 8) center -= 10;
   else if (vram >= 16) center += 8;
 
-  // Resolution from real probe (pixels matter more than marketing tier alone)
   const res = input.hardware.resolution?.match(/(\d+)x(\d+)/i);
   if (res) {
     const pixels = Number(res[1]) * Number(res[2]);
@@ -88,38 +87,102 @@ export function estimateFpsBand(input: {
     else center -= 22;
   }
 
-  if (input.hardware.refreshHz >= 144 && input.mode !== "maximo-grafico") {
-    center = Math.min(center, input.hardware.refreshHz + 15);
-  }
+  return Math.max(24, Math.round(center));
+}
 
-  center = Math.max(24, Math.round(center));
+function bandSpread(input: {
+  pack: GameKnowledgePack;
+  mode: RecommendMode;
+}): number {
+  return input.pack.demanding === "extreme" || input.mode === "maximo-grafico"
+    ? 16
+    : 11;
+}
 
-  // Band width reflects uncertainty (wider for extreme titles / max graphics)
+export function estimateMaxFps(input: {
+  pack: GameKnowledgePack;
+  hardware: HardwareProfile;
+  mode: RecommendMode;
+  targetFps: number;
+  settings: SettingRecommendation[];
+}): number {
+  return rawCenter(input) + bandSpread(input);
+}
+
+/** Floor of the estimate band. */
+export function estimateMinFps(input: {
+  pack: GameKnowledgePack;
+  hardware: HardwareProfile;
+  mode: RecommendMode;
+  targetFps: number;
+  settings: SettingRecommendation[];
+}): number {
+  return Math.max(20, rawCenter(input) - bandSpread(input));
+}
+
+/**
+ * Center of the estimate — balance target for "plausible hold":
+ * chase this toward the meta without requiring the floor to clear (too aggressive)
+ * or only the max (leaves Ultra knobs while still below).
+ */
+export function estimateCenterFps(input: {
+  pack: GameKnowledgePack;
+  hardware: HardwareProfile;
+  mode: RecommendMode;
+  targetFps: number;
+  settings: SettingRecommendation[];
+}): number {
+  return rawCenter(input);
+}
+
+/**
+ * Honest FPS band estimate from recommended settings + hardware.
+ * Never promises a hold; vsTarget compares band to meta de FPS (not Hz).
+ */
+export function estimateFpsBand(input: {
+  pack: GameKnowledgePack;
+  hardware: HardwareProfile;
+  mode: RecommendMode;
+  targetFps: number;
+  settings: SettingRecommendation[];
+  cutFirst?: string[];
+}): FpsEstimate {
+  const tier = hardwareTier(input.hardware);
+  const center = rawCenter(input);
   const spread =
-    input.pack.demanding === "extreme" || input.mode === "maximo-grafico" ? 18 : 12;
+    input.pack.demanding === "extreme" || input.mode === "maximo-grafico"
+      ? 16
+      : 11;
   let min = Math.max(20, center - spread);
   let max = center + spread;
-
-  if (input.mode === "desempenho" && input.targetFps > 0) {
-    // Soft pull toward target — never a promise
-    const pull = input.targetFps;
-    min = Math.round((min + Math.max(pull - 25, 28)) / 2);
-    max = Math.round((max + pull + 10) / 2);
-  }
-  if (input.mode === "maximo-sem-perder" && input.targetFps > 0) {
-    // Cap narrative around refresh without promising a hold
-    max = Math.min(max, input.targetFps + 10);
-    min = Math.min(min, Math.max(20, input.targetFps - 18));
-  }
-
   if (max < min + 8) max = min + 8;
+
+  const target =
+    input.mode === "maximo-grafico" || !input.targetFps
+      ? null
+      : input.targetFps;
+
+  let vsTarget: TargetHoldStatus | null = null;
+  let vsTargetLabel = "";
+  if (target != null) {
+    if (min >= target) {
+      vsTarget = "holds";
+      vsTargetLabel = `Estimativa no piso ≥ meta de ${target} FPS (não é medição)`;
+    } else if (max >= target && min < target) {
+      vsTarget = "uncertain";
+      vsTargetLabel = `Incerto frente à meta de ${target} FPS — a faixa cruza a meta`;
+    } else {
+      vsTarget = "below";
+      vsTargetLabel = `Abaixo da meta de ${target} FPS (estimativa máx. ${max})`;
+    }
+  }
 
   const confidence: FpsEstimate["confidence"] =
     input.pack.fpsHints?.[input.mode]?.[tier] != null ? "medium" : "low";
 
   const ctx = [
     input.hardware.resolution ?? null,
-    `${input.hardware.refreshHz} Hz`,
+    `monitor ${input.hardware.refreshHz} Hz`,
     input.hardware.vulkan ? "Vulkan ok" : null,
   ]
     .filter(Boolean)
@@ -132,6 +195,10 @@ export function estimateFpsBand(input: {
     label: "Estimativa (não medido)",
     method: "heuristic-settings-v1",
     confidence,
-    notes: `Heurística (tier + settings + resolução/Hz${ctx ? `: ${ctx}` : ""}) — não é benchmark nem garantia de FPS.`,
+    notes: `Heurística (settings + ${ctx}). Meta é em FPS; Hz do monitor é só contexto de display — sem garantia.`,
+    targetFps: target,
+    vsTarget,
+    vsTargetLabel,
+    cutFirst: input.cutFirst ?? [],
   };
 }

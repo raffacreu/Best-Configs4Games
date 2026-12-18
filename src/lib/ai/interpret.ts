@@ -1,4 +1,8 @@
-import { estimateFpsBand } from "./fps-estimate";
+import { balanceTowardTarget, clarifyValue } from "./balance-hold";
+import {
+  estimateCenterFps,
+  estimateFpsBand,
+} from "./fps-estimate";
 import {
   isOllamaEnabled,
   ollamaChatJson,
@@ -165,8 +169,8 @@ export function interpretStructured(input: {
 
   const apiPref = preferredGraphicsApi(input.hardware);
 
-  const settings: SettingRecommendation[] = guidance.settings.map((row) => {
-    let value = row.byTier[tier];
+  let settings: SettingRecommendation[] = guidance.settings.map((row) => {
+    let value = clarifyValue(row.byTier[tier]);
     let why = row.why;
 
     if (
@@ -178,18 +182,7 @@ export function interpretStructured(input: {
     }
 
     if (lowVram && /texture|textura/i.test(row.name) && tier !== "entry") {
-      value = row.byTier.mid;
-    }
-    if (
-      input.mode === "maximo-sem-perder" &&
-      input.targetFps >= 100 &&
-      row.cost === "extreme" &&
-      /ray tracing|path tracing|far shadow|volumetric/i.test(row.name) &&
-      tier !== "ultra"
-    ) {
-      value = /desligado|baixo|low|médio|medium/i.test(row.byTier.entry)
-        ? row.byTier.entry
-        : "Baixo / Médio";
+      value = clarifyValue(row.byTier.mid);
     }
     if (
       input.mode === "desempenho" &&
@@ -197,17 +190,9 @@ export function interpretStructured(input: {
       row.cost === "high" &&
       /crowd|multid[aã]o|foliage|grass|particle|efeito|lights|fur/i.test(row.name)
     ) {
-      value = tier === "ultra" ? row.byTier.mid : row.byTier.entry;
-    }
-
-    // 1080p quality focus: allow textures a step up when VRAM >= 8
-    if (
-      input.mode === "maximo-sem-perder" &&
-      /texture|textura/i.test(row.name) &&
-      (input.hardware.vramGb ?? 0) >= 8 &&
-      /1080|1920x1080/i.test(input.hardware.resolution ?? "")
-    ) {
-      value = row.byTier.high;
+      value = clarifyValue(
+        tier === "ultra" ? row.byTier.mid : row.byTier.entry,
+      );
     }
 
     const vramNote =
@@ -222,28 +207,69 @@ export function interpretStructured(input: {
     };
   });
 
+  let cutFirst: string[] = [];
+  let cutsApplied: string[] = [];
+
+  if (
+    (input.mode === "maximo-sem-perder" || input.mode === "desempenho") &&
+    input.targetFps > 0
+  ) {
+    const balanced = balanceTowardTarget({
+      pack: input.pack,
+      mode: input.mode,
+      settings,
+      targetFps: input.targetFps,
+      estimateMax: (s) =>
+        estimateCenterFps({
+          pack: input.pack,
+          hardware: input.hardware,
+          mode: input.mode,
+          targetFps: input.targetFps,
+          settings: s,
+        }),
+    });
+    settings = balanced.settings;
+    cutFirst = balanced.cutFirst;
+    cutsApplied = balanced.cutsApplied;
+  }
+
   const fpsEstimate = estimateFpsBand({
     pack: input.pack,
     hardware: input.hardware,
     mode: input.mode,
     targetFps: input.targetFps,
     settings,
+    cutFirst,
   });
 
   const ctxBits = [
     input.hardware.distro,
     input.hardware.resolution,
-    `${input.hardware.refreshHz} Hz`,
+    `monitor ${input.hardware.refreshHz} Hz`,
   ]
     .filter(Boolean)
     .join(" · ");
 
+  const holdNote = fpsEstimate.vsTargetLabel
+    ? ` ${fpsEstimate.vsTargetLabel}.`
+    : "";
+  const cutNote =
+    fpsEstimate.vsTarget === "below" || fpsEstimate.vsTarget === "uncertain"
+      ? cutFirst.length
+        ? ` Baixar primeiro: ${cutFirst.slice(0, 3).join(", ")}.`
+        : cutsApplied.length
+          ? ` Já reduzimos: ${cutsApplied.slice(0, 3).join(", ")}.`
+          : ""
+      : cutsApplied.length
+        ? ` Ajustes para a meta: ${cutsApplied.slice(0, 3).join(", ")}.`
+        : "";
+
   const summary =
     input.mode === "desempenho"
-      ? `${guidance.summaryHint} Contexto ${ctxBits || tier}; alvo ~${input.targetFps} (estimativa, sem garantia).`
+      ? `Equilíbrio para meta de ${input.targetFps} FPS · ${ctxBits || tier}.${holdNote}${cutNote}`
       : input.mode === "maximo-sem-perder"
-        ? `${guidance.summaryHint} Qualidade sob ~${input.targetFps} Hz (${ctxBits || input.hardware.gpu}) — estimativa, sem promessa de FPS.`
-        : `${guidance.summaryHint} Beleza no teto; FPS é consequência (sem garantia).`;
+        ? `Melhor visual plausível com meta de ${input.targetFps} FPS · ${ctxBits || input.hardware.gpu}.${holdNote}${cutNote}`
+        : `Beleza no teto; FPS é consequência (sem garantia). ${ctxBits}`;
 
   return {
     settings,
@@ -284,13 +310,41 @@ async function tryOllamaInterpret(input: {
   );
   if (!parsed) return null;
 
-  // Recompute FPS estimate from pack-aligned settings (honest band)
+  let settings = parsed.settings.map((s) => ({
+    ...s,
+    value: clarifyValue(s.value),
+  }));
+  let cutFirst: string[] = [];
+
+  if (
+    (input.mode === "maximo-sem-perder" || input.mode === "desempenho") &&
+    input.targetFps > 0
+  ) {
+    const balanced = balanceTowardTarget({
+      pack: input.pack,
+      mode: input.mode,
+      settings,
+      targetFps: input.targetFps,
+      estimateMax: (s) =>
+        estimateCenterFps({
+          pack: input.pack,
+          hardware: input.hardware,
+          mode: input.mode,
+          targetFps: input.targetFps,
+          settings: s,
+        }),
+    });
+    settings = balanced.settings;
+    cutFirst = balanced.cutFirst;
+  }
+
   const fpsEstimate = estimateFpsBand({
     pack: input.pack,
     hardware: input.hardware,
     mode: input.mode,
     targetFps: input.targetFps,
-    settings: parsed.settings,
+    settings,
+    cutFirst,
   });
 
   // Tiny models sometimes crank every knob to Ultra and collapse the band —
@@ -301,9 +355,10 @@ async function tryOllamaInterpret(input: {
 
   return {
     ...parsed,
+    settings,
+    summary: parsed.summary,
     expectedFpsBand: fpsEstimate.band,
     fpsEstimate,
-    summary: `${parsed.summary} [Ollama ${result.model}, num_gpu=${result.numGpu}, ${result.totalMs}ms]`,
     latencyMs: result.totalMs,
     ollamaMeta: { model: result.model, numGpu: result.numGpu, host: cfg.host },
   };
@@ -355,14 +410,48 @@ async function tryGroqInterpret(input: {
       input.pack.name,
     );
     if (!parsed) return null;
+
+    let settings = parsed.settings.map((s) => ({
+      ...s,
+      value: clarifyValue(s.value),
+    }));
+    let cutFirst: string[] = [];
+    if (
+      (input.mode === "maximo-sem-perder" || input.mode === "desempenho") &&
+      input.targetFps > 0
+    ) {
+      const balanced = balanceTowardTarget({
+        pack: input.pack,
+        mode: input.mode,
+        settings,
+        targetFps: input.targetFps,
+        estimateMax: (s) =>
+          estimateCenterFps({
+            pack: input.pack,
+            hardware: input.hardware,
+            mode: input.mode,
+            targetFps: input.targetFps,
+            settings: s,
+          }),
+      });
+      settings = balanced.settings;
+      cutFirst = balanced.cutFirst;
+    }
+
     const fpsEstimate = estimateFpsBand({
       pack: input.pack,
       hardware: input.hardware,
       mode: input.mode,
       targetFps: input.targetFps,
-      settings: parsed.settings,
+      settings,
+      cutFirst,
     });
-    return { ...parsed, expectedFpsBand: fpsEstimate.band, fpsEstimate };
+    return {
+      ...parsed,
+      settings,
+      expectedFpsBand: fpsEstimate.band,
+      fpsEstimate,
+    };
   } catch {
     return null;
   }

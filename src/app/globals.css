@@ -6,10 +6,10 @@
   --bg: #0c0d10;
   --bg-elevated: #14161c;
   --bg-soft: #1a1d26;
-  --ink: #e8e6df;
-  --muted: #9a968a;
-  --faint: #5e5c55;
-  --line: rgba(232, 230, 223, 0.12);
+  --ink: #f2f0e8;
+  --muted: #b8b4a6;
+  --faint: #8a8678;
+  --line: rgba(242, 240, 232, 0.18);
   --accent: #ffe566;
   --accent-ink: #141208;
   --accent-dim: rgba(255, 229, 102, 0.12);
@@ -72,6 +72,46 @@ body {
 .mode-rail button[aria-pressed="true"] {
   background: var(--accent);
   color: var(--accent-ink);
+}
+
+.mode-rail button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.hw-chip dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  letter-spacing: 0.14em;
+}
+
+.hold-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.75rem;
+}
+
+.hold-badge[data-status="holds"] {
+  border-color: rgba(126, 184, 201, 0.55);
+  color: var(--steel);
+}
+
+.hold-badge[data-status="below"] {
+  border-color: rgba(255, 107, 107, 0.55);
+  color: var(--danger);
+}
+
+.hold-badge[data-status="uncertain"] {
+  border-color: rgba(255, 229, 102, 0.45);
+  color: var(--accent);
 }
 
 .fade-up {

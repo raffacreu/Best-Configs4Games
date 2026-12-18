@@ -83,7 +83,7 @@ export const GAME_CATALOG: GameCatalogEntry[] = [
     demanding: "high",
     settingKeys: [
       "Renderer",
-      "Dynamic Resolution / Upscaler",
+      "Upscaler",
       "Shadow Quality",
       "Texture Quality",
       "Water Quality",
@@ -106,9 +106,9 @@ export const GAME_CATALOG: GameCatalogEntry[] = [
       "Shadows",
       "Far Shadow",
       "Water quality",
-      "Volumetrics / Fog",
-      "MSAA / TAA / FSR",
-      "Geometry / Tree / Grass / Fur",
+      "Volumetrics",
+      "Upscaler",
+      "Vegetação e geometria",
     ],
   },
 ];

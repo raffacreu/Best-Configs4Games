@@ -75,6 +75,9 @@ export type RecommendationSource = {
   note?: string;
 };
 
+/** vs meta de FPS (não vs Hz do monitor). */
+export type TargetHoldStatus = "holds" | "below" | "uncertain";
+
 /** Honest FPS band — estimate only, never a measurement. */
 export type FpsEstimate = {
   min: number;
@@ -84,6 +87,11 @@ export type FpsEstimate = {
   method: "heuristic-settings-v1";
   confidence: "low" | "medium";
   notes: string;
+  targetFps: number | null;
+  vsTarget: TargetHoldStatus | null;
+  vsTargetLabel: string;
+  /** Settings to lower first if still short of the FPS meta */
+  cutFirst: string[];
 };
 
 export type RecommendationResult = {

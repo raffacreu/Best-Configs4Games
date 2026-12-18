@@ -1,6 +1,12 @@
 "use client";
 
-import { useDeferredValue, useEffect, useState, useTransition } from "react";
+import {
+  useDeferredValue,
+  useEffect,
+  useState,
+  useTransition,
+  type ReactNode,
+} from "react";
 import { BrandMark } from "@/components/BrandMark";
 import { steamCapsuleUrl, steamCoverUrl } from "@/lib/covers";
 import {
@@ -17,11 +23,28 @@ import type {
   RecommendationResult,
 } from "@/lib/types";
 
-const MODES: { id: RecommendMode; title: string; short: string }[] = [
-  { id: "desempenho", title: "Desempenho", short: "FPS alvo" },
-  { id: "maximo-sem-perder", title: "Máximo sem perder", short: "Hz" },
-  { id: "maximo-grafico", title: "Máximo gráfico", short: "Beleza" },
+const MODES: {
+  id: RecommendMode;
+  title: string;
+  short: string;
+  icon: "gauge" | "balance" | "spark";
+}[] = [
+  { id: "desempenho", title: "Desempenho", short: "Meta FPS", icon: "gauge" },
+  {
+    id: "maximo-sem-perder",
+    title: "Máximo sem perder",
+    short: "Meta FPS",
+    icon: "balance",
+  },
+  { id: "maximo-grafico", title: "Máximo gráfico", short: "Beleza", icon: "spark" },
 ];
+
+function interpreterLabel(raw: string): string {
+  if (raw === "structured") return "base local";
+  if (raw === "ollama" || raw.startsWith("ollama")) return "Ollama local";
+  if (raw === "remote-free") return "nuvem";
+  return raw.replace(/structured/gi, "base local");
+}
 
 export function Studio() {
   const [hardware, setHardware] = useState<HardwareProfile | null>(null);
@@ -311,27 +334,38 @@ export function Studio() {
             </p>
           )}
           {hardware && !hwLoading && (
-            <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-              <HwChip label="SO" value={hardware.distro ?? hardware.platform} />
-              <HwChip label="GPU" value={hardware.gpu} />
+            <dl className="flex flex-wrap gap-x-6 gap-y-3 text-sm">
               <HwChip
+                icon="os"
+                label="SO"
+                value={hardware.distro ?? hardware.platform}
+              />
+              <HwChip icon="gpu" label="GPU" value={hardware.gpu} />
+              <HwChip
+                icon="vram"
                 label="VRAM"
                 value={hardware.vramGb != null ? `${hardware.vramGb} GB` : "—"}
               />
-              <HwChip label="Driver" value={hardware.driver ?? "—"} />
-              <HwChip label="CPU" value={hardware.cpu} />
+              <HwChip icon="driver" label="Driver" value={hardware.driver ?? "—"} />
+              <HwChip icon="cpu" label="CPU" value={hardware.cpu} />
               <HwChip
-                label="Display"
+                icon="display"
+                label="Tela"
                 value={
                   hardware.resolution
-                    ? `${hardware.resolution} @ ${hardware.refreshHz} Hz`
+                    ? `${hardware.resolution} · ${hardware.refreshHz} Hz`
                     : `${hardware.refreshHz} Hz`
                 }
               />
-              <HwChip label="Vulkan" value={hardware.vulkan ? "sim" : "não"} />
               <HwChip
-                label="Fonte"
-                value={hardware.source === "probe" ? "sonda" : "demo"}
+                icon="vulkan"
+                label="Vulkan"
+                value={hardware.vulkan ? "sim" : "não"}
+              />
+              <HwChip
+                icon="probe"
+                label="Detecção"
+                value={hardware.source === "probe" ? "automática" : "demo"}
               />
             </dl>
           )}
@@ -385,8 +419,10 @@ export function Studio() {
                   aria-pressed={mode === m.id}
                   disabled={!selected}
                   onClick={() => setMode(m.id)}
+                  title={m.short}
                   className="rounded-full border border-line px-4 py-2 font-display text-lg tracking-wide transition enabled:hover:border-[rgba(255,229,102,0.45)] disabled:opacity-40"
                 >
+                  <ModeIcon kind={m.icon} />
                   {m.title}
                 </button>
               ))}
@@ -394,18 +430,18 @@ export function Studio() {
 
             {mode !== "maximo-grafico" && selected && (
               <div className="mt-4 flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-faint">
-                  Alvo Hz/FPS
+                <span className="font-mono text-xs uppercase tracking-[0.16em] text-muted">
+                  Meta FPS
                 </span>
                 {[60, 100, 120, 144].map((fps) => (
                   <button
                     key={fps}
                     type="button"
                     onClick={() => setTargetFps(fps)}
-                    className={`rounded-lg px-3 py-1.5 font-mono text-xs ${
+                    className={`rounded-lg px-3 py-1.5 font-mono text-sm ${
                       targetFps === fps
                         ? "bg-accent text-[var(--accent-ink)]"
-                        : "border border-line text-muted"
+                        : "border border-line text-ink"
                     }`}
                   >
                     {fps}
@@ -429,18 +465,48 @@ export function Studio() {
               <div className="mt-8">
                 <div className="flex flex-wrap items-end justify-between gap-4">
                   <div>
-                    <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-faint">
+                    <p className="font-mono text-xs uppercase tracking-[0.16em] text-muted">
                       {result.fpsEstimate.label}
                     </p>
                     <p className="font-display text-4xl tracking-wide text-accent">
                       {result.fpsEstimate.band}
                     </p>
+                    <p className="mt-1 max-w-lg text-sm text-muted">
+                      {result.summary}
+                    </p>
                     <p className="mt-1 max-w-md text-xs text-muted">
-                      Sem garantia de FPS · {result.interpreter}
+                      Sem garantia de FPS · {interpreterLabel(result.interpreter)}
                       {result.latencyMs != null ? ` · ${result.latencyMs}ms` : ""}
                     </p>
                   </div>
+                  {result.fpsEstimate.vsTarget && (
+                    <div
+                      className="hold-badge"
+                      data-status={result.fpsEstimate.vsTarget}
+                      role="status"
+                    >
+                      <HoldIcon status={result.fpsEstimate.vsTarget} />
+                      <span>
+                        {result.fpsEstimate.vsTarget === "holds"
+                          ? "Na meta (estimativa)"
+                          : result.fpsEstimate.vsTarget === "below"
+                            ? "Abaixo da meta"
+                            : "Incerto vs meta"}
+                      </span>
+                    </div>
+                  )}
                 </div>
+
+                {(result.fpsEstimate.vsTarget === "below" ||
+                  result.fpsEstimate.vsTarget === "uncertain") &&
+                  result.fpsEstimate.cutFirst.length > 0 && (
+                    <p className="mt-3 text-sm text-ink">
+                      <span className="font-mono text-xs uppercase tracking-[0.14em] text-muted">
+                        Baixar primeiro ·{" "}
+                      </span>
+                      {result.fpsEstimate.cutFirst.slice(0, 3).join(" → ")}
+                    </p>
+                  )}
 
                 <ul className="mt-6 divide-y divide-line">
                   {result.settings.map((s) => {
@@ -453,8 +519,10 @@ export function Studio() {
                           onClick={() => setOpenWhy(open ? null : s.name)}
                           aria-expanded={open}
                         >
-                          <span className="text-sm text-muted">{s.name}</span>
-                          <span className="font-mono text-sm text-accent">{s.value}</span>
+                          <span className="text-sm text-ink">{s.name}</span>
+                          <span className="font-mono text-sm text-accent">
+                            {s.value}
+                          </span>
                         </button>
                         {open && (
                           <p className="mt-2 text-sm text-muted">{s.rationale}</p>
@@ -464,11 +532,11 @@ export function Studio() {
                   })}
                 </ul>
 
-                <details className="mt-6 text-xs text-faint">
+                <details className="mt-6 text-xs text-muted">
                   <summary className="cursor-pointer font-mono uppercase tracking-[0.14em]">
                     Fontes · {result.sources.length}
                   </summary>
-                  <ul className="mt-2 space-y-1 text-muted">
+                  <ul className="mt-2 space-y-1">
                     {result.sources.map((s) => (
                       <li key={s.id}>
                         {s.title}
@@ -490,10 +558,19 @@ export function Studio() {
   );
 }
 
-function HwChip({ label, value }: { label: string; value: string }) {
+function HwChip({
+  icon,
+  label,
+  value,
+}: {
+  icon: HwIconKind;
+  label: string;
+  value: string;
+}) {
   return (
-    <div className="min-w-0">
-      <dt className="font-mono text-[9px] uppercase tracking-[0.16em] text-faint">
+    <div className="hw-chip min-w-0">
+      <dt className="font-mono uppercase">
+        <HwIcon kind={icon} />
         {label}
       </dt>
       <dd className="truncate text-ink" title={value}>
@@ -501,4 +578,164 @@ function HwChip({ label, value }: { label: string; value: string }) {
       </dd>
     </div>
   );
+}
+
+type HwIconKind =
+  | "os"
+  | "gpu"
+  | "vram"
+  | "driver"
+  | "cpu"
+  | "display"
+  | "vulkan"
+  | "probe";
+
+function iconBox(children: ReactNode) {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      className="shrink-0 opacity-90"
+    >
+      {children}
+    </svg>
+  );
+}
+
+function ModeIcon({ kind }: { kind: "gauge" | "balance" | "spark" }) {
+  if (kind === "gauge") {
+    return iconBox(
+      <>
+        <path d="M12 21a9 9 0 1 1 9-9" />
+        <path d="M12 12l5-3" />
+        <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+      </>,
+    );
+  }
+  if (kind === "balance") {
+    return iconBox(
+      <>
+        <path d="M12 3v18" />
+        <path d="M5 8h14" />
+        <path d="M7 8l-3 6h6z" />
+        <path d="M17 8l-3 6h6z" />
+      </>,
+    );
+  }
+  return iconBox(
+    <>
+      <path d="M12 3l1.5 5.5L19 10l-5.5 1.5L12 17l-1.5-5.5L5 10l5.5-1.5z" />
+      <path d="M18 15l.7 2.3L21 18l-2.3.7L18 21l-.7-2.3L15 18l2.3-.7z" />
+    </>,
+  );
+}
+
+function HoldIcon({ status }: { status: "holds" | "below" | "uncertain" }) {
+  if (status === "holds") {
+    return iconBox(<path d="M5 12l5 5L20 7" />);
+  }
+  if (status === "below") {
+    return iconBox(
+      <>
+        <path d="M12 5v10" />
+        <path d="M7 11l5 5 5-5" />
+      </>,
+    );
+  }
+  return iconBox(
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M12 8v5" />
+      <circle cx="12" cy="16.5" r="0.8" fill="currentColor" stroke="none" />
+    </>,
+  );
+}
+
+function HwIcon({ kind }: { kind: HwIconKind }) {
+  switch (kind) {
+    case "os":
+      return iconBox(
+        <>
+          <rect x="4" y="5" width="16" height="12" rx="1.5" />
+          <path d="M8 21h8" />
+          <path d="M12 17v4" />
+        </>,
+      );
+    case "gpu":
+      return iconBox(
+        <>
+          <rect x="3" y="7" width="18" height="10" rx="1.5" />
+          <path d="M7 7V5" />
+          <path d="M12 7V4" />
+          <path d="M17 7V5" />
+          <circle cx="9" cy="12" r="1.5" />
+          <circle cx="15" cy="12" r="1.5" />
+        </>,
+      );
+    case "vram":
+      return iconBox(
+        <>
+          <rect x="4" y="6" width="16" height="12" rx="1" />
+          <path d="M8 6v12" />
+          <path d="M12 6v12" />
+          <path d="M16 6v12" />
+        </>,
+      );
+    case "driver":
+      return iconBox(
+        <>
+          <circle cx="12" cy="12" r="3" />
+          <path d="M12 3v3" />
+          <path d="M12 18v3" />
+          <path d="M3 12h3" />
+          <path d="M18 12h3" />
+          <path d="M5.6 5.6l2.1 2.1" />
+          <path d="M16.3 16.3l2.1 2.1" />
+          <path d="M5.6 18.4l2.1-2.1" />
+          <path d="M16.3 7.7l2.1-2.1" />
+        </>,
+      );
+    case "cpu":
+      return iconBox(
+        <>
+          <rect x="7" y="7" width="10" height="10" rx="1" />
+          <path d="M9 3v4" />
+          <path d="M15 3v4" />
+          <path d="M9 17v4" />
+          <path d="M15 17v4" />
+          <path d="M3 9h4" />
+          <path d="M3 15h4" />
+          <path d="M17 9h4" />
+          <path d="M17 15h4" />
+        </>,
+      );
+    case "display":
+      return iconBox(
+        <>
+          <rect x="3" y="5" width="18" height="12" rx="1.5" />
+          <path d="M8 21h8" />
+          <path d="M12 17v4" />
+        </>,
+      );
+    case "vulkan":
+      return iconBox(
+        <>
+          <path d="M4 6l4 12h2l4-10 4 10h2L16 6h-2l-3 8L8 6z" />
+        </>,
+      );
+    case "probe":
+      return iconBox(
+        <>
+          <circle cx="11" cy="11" r="6" />
+          <path d="M20 20l-3.5-3.5" />
+        </>,
+      );
+  }
 }

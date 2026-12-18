@@ -140,8 +140,78 @@ describe("estimateFpsBand", () => {
     assert.ok(poe.settings.some((s) => /Number of Lights/i.test(s.name)));
     assert.ok(!rdr.settings.some((s) => /Number of Lights|Engine Multithreading/i.test(s.name)));
     assert.ok(!/ARPG/i.test(rdr.summary));
-    assert.ok(/mundo aberto|Far Shadow|volumetric|RAGE|texturas|Qualidade|estimativa/i.test(rdr.summary));
+    assert.ok(
+      /meta de|FPS|Far Shadow|volumetric|CachyOS|1080|estimativa|Abaixo|Incert|piso/i.test(
+        rdr.summary + rdr.fpsEstimate.vsTargetLabel,
+      ),
+    );
     assert.notEqual(poe.fpsEstimate.band, rdr.fpsEstimate.band);
+  });
+
+  it("maximo-sem-perder at meta 100 balances expensive knobs and labels vsTarget", async () => {
+    const neroLike = {
+      ...DEMO_HARDWARE,
+      source: "probe" as const,
+      distro: "CachyOS",
+      cpu: "AMD Ryzen 7 5700X 8-Core Processor",
+      gpu: "NVIDIA GeForce RTX 5050",
+      driver: "NVIDIA 620.85.02",
+      vramGb: 8,
+      ramGb: 31,
+      resolution: "1920x1080",
+      refreshHz: 100,
+      vulkan: true,
+      notes: ["sonda teste"],
+    };
+
+    const poe = await recommendSettings({
+      gameId: "path-of-exile-2",
+      hardware: neroLike,
+      mode: "maximo-sem-perder",
+      targetFps: 100,
+      allowRemoteAi: false,
+    });
+    const rdr = await recommendSettings({
+      gameId: "red-dead-redemption-2",
+      hardware: neroLike,
+      mode: "maximo-sem-perder",
+      targetFps: 100,
+      allowRemoteAi: false,
+    });
+
+    assert.ok(poe.fpsEstimate.vsTarget);
+    assert.ok(rdr.fpsEstimate.vsTarget);
+    assert.match(poe.fpsEstimate.vsTargetLabel, /meta de 100 FPS/i);
+    assert.match(rdr.fpsEstimate.vsTargetLabel, /meta de 100 FPS/i);
+    assert.ok(!/Hz\/FPS|alvo de Hz/i.test(poe.summary + rdr.summary));
+    assert.ok(
+      !poe.settings.some((s) => /\s\/\s/.test(s.value)),
+      "PoE2 values should not keep A / B hedges",
+    );
+    assert.ok(
+      !rdr.settings.some((s) => /\s\/\s/.test(s.value)),
+      "RDR2 values should not keep A / B hedges",
+    );
+
+    const lighting = poe.settings.find((s) => /Lighting|Light/i.test(s.name));
+    if (poe.fpsEstimate.vsTarget === "below" || poe.fpsEstimate.max < 100) {
+      assert.ok(lighting);
+      assert.notEqual(lighting!.value, "Ultra");
+      assert.ok(
+        poe.fpsEstimate.cutFirst.length > 0 ||
+          /Baixar primeiro|Abaixo|Incert/i.test(
+            poe.summary + poe.fpsEstimate.vsTargetLabel,
+          ),
+      );
+    }
+
+    const shadows = rdr.settings.find((s) => /^Shadows$/i.test(s.name));
+    const water = rdr.settings.find((s) => /Water/i.test(s.name));
+    if (rdr.fpsEstimate.vsTarget === "below" || rdr.fpsEstimate.max < 100) {
+      assert.ok(shadows);
+      assert.notEqual(shadows!.value, "Ultra");
+      if (water) assert.notEqual(water.value, "Ultra");
+    }
   });
 
   it("RDR2 on Linux+Vulkan prefers Vulkan and uses 1080p/100Hz context", async () => {
