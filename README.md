@@ -26,65 +26,66 @@ Ollama local e Groq são **opcionais**. Sem eles o interpretador estruturado + p
 
 O desktop é um shell **Electron** que sobe o servidor Next.js localmente e abre uma janela nativa (não depende do browser).
 
-Baixe os artefatos no [GitHub Releases](https://github.com/raffacreu/Best-Configs4Games/releases) (tag `v0.1.0-beta.2` ou mais recente).
+Baixe no Release **[v0.1.0-beta.2](https://github.com/raffacreu/Best-Configs4Games/releases/tag/v0.1.0-beta.2)** (notas detalhadas de cada arquivo estão na página do Release e em [`docs/release-notes/v0.1.0-beta.2.md`](docs/release-notes/v0.1.0-beta.2.md)).
+
+> No GitHub, espaços no nome viram pontos (`Best.Configs4Games-…`). Builds locais podem usar espaços.
+
+### Qual arquivo baixar?
+
+| Arquivo (Release) | O que é |
+| --- | --- |
+| `…-setup-x64.exe` | **Windows instalador (NSIS)** — instala e cria atalhos |
+| `…-portable-x64.exe` | **Windows portable** — roda sem instalar |
+| `…-linux-x64.AppImage` | **Linux AppImage** — um executável para qualquer distro x86_64 |
+| `…-linux-x64.deb` | **Debian/Ubuntu** — `sudo apt install ./….deb` |
+| `…-linux-x64.rpm` | **Fedora/RHEL** — `sudo dnf install ./….rpm` |
+| `…-aur-pkgbuild.zip` | **Arch/CachyOS** — PKGBUILD AUR-ready (`makepkg`) |
+| `…-standalone.tar.gz` | **Node standalone** — servidor Next no browser (precisa Node 20+) |
+
+Não há `.pkg.tar.zst` pré-compilado no Release: no Arch use AppImage ou o zip do PKGBUILD.
 
 ### Windows
 
-| Artefato | Uso |
-| --- | --- |
-| `Best Configs4Games-*-setup-x64.exe` | Instalador NSIS (atalhos no Menu Iniciar / Desktop) |
-| `Best Configs4Games-*-portable-x64.exe` | Portable — rode sem instalar |
-
-1. Baixe o setup ou o portable.
+1. Baixe o **setup** (instalador) ou o **portable**.
 2. Se o SmartScreen avisar (binário ainda **não assinado** neste beta), escolha *Mais informações* → *Executar assim mesmo*.
 3. Abra **Best Configs4Games**. A sonda Windows é best-effort; Ollama/Groq seguem as mesmas variáveis opcionais se você as definir no ambiente do usuário.
 
 ### Ubuntu / Debian (`.deb`)
 
 ```bash
-sudo apt install ./Best\ Configs4Games-*-linux-x64.deb
+sudo apt install ./Best.Configs4Games-*-linux-x64.deb
 best-configs4games
 ```
 
 ### Fedora / RHEL (`.rpm`)
 
 ```bash
-sudo dnf install ./Best\ Configs4Games-*-linux-x64.rpm
-# ou: sudo rpm -i ./Best\ Configs4Games-*-linux-x64.rpm
+sudo dnf install ./Best.Configs4Games-*-linux-x64.rpm
 best-configs4games
 ```
-
-(O `.rpm` é gerado no CI Linux; se só tiver AppImage/deb locais, use um deles.)
 
 ### Arch / CachyOS
 
-**Opção A — AppImage (rápido)**
+**AppImage (mais simples):**
 
 ```bash
-chmod +x Best\ Configs4Games-*-linux-x64.AppImage
-./Best\ Configs4Games-*-linux-x64.AppImage
+chmod +x Best.Configs4Games-*-linux-x64.AppImage
+./Best.Configs4Games-*-linux-x64.AppImage
 ```
 
-**Opção B — pacote local `.pkg.tar.zst`** (quando anexado no Release)
+**PKGBUILD** (zip no Release ou pasta `packaging/arch/` no repo):
 
 ```bash
-sudo pacman -U ./best-configs4games-bin-*.pkg.tar.zst
-best-configs4games
-```
-
-**Opção C — PKGBUILD AUR-ready** (no repo: `packaging/arch/`)
-
-```bash
-cd packaging/arch
-# Ajuste sha256sums após baixar o AppImage do Release, ou use SKIP em teste local
+unzip best-configs4games-v*-aur-pkgbuild.zip
+# siga o PKGBUILD; o AppImage do Release é a fonte do pacote
 makepkg -si
 ```
 
 ### AppImage (qualquer distro Linux x86_64)
 
 ```bash
-chmod +x Best\ Configs4Games-*-linux-x64.AppImage
-./Best\ Configs4Games-*-linux-x64.AppImage
+chmod +x Best.Configs4Games-*-linux-x64.AppImage
+./Best.Configs4Games-*-linux-x64.AppImage
 ```
 
 ### Ollama / Groq no desktop

@@ -1,0 +1,96 @@
+name: Update release notes
+
+# Syncs docs/release-notes/<tag>.md → GitHub Release body + asset labels (pt-BR).
+on:
+  push:
+    paths:
+      - "docs/release-notes/**"
+      - ".github/workflows/update-release-notes.yml"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag cujo release atualizar (ex. v0.1.0-beta.2)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve tag + notes file
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${INPUT_TAG:-}" ]]; then
+            TAG="$INPUT_TAG"
+          else
+            # Prefer newest notes file when triggered by push
+            TAG="$(ls docs/release-notes/v*.md 2>/dev/null | sed 's|.*/||;s|\.md$||' | sort -V | tail -1)"
+          fi
+          NOTES="docs/release-notes/${TAG}.md"
+          test -f "$NOTES"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "notes=$NOTES" >> "$GITHUB_OUTPUT"
+          echo "Using $NOTES for $TAG"
+
+      - name: Patch release body + title
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          NOTES: ${{ steps.meta.outputs.notes }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG not found — nothing to update"
+            exit 0
+          fi
+          gh release edit "$TAG" \
+            --title "${TAG} — desktop Windows/Linux + standalone" \
+            --notes-file "$NOTES" \
+            --prerelease \
+            --draft=false
+          echo "Updated body for $TAG"
+
+      - name: Set Portuguese labels on each asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          # name substring → label (shown next to the file on the Release page)
+          label_for() {
+            case "$1" in
+              *setup*.exe) echo "Windows — instalador NSIS (atalhos Menu Iniciar/Desktop)" ;;
+              *portable*.exe) echo "Windows — portable (roda sem instalar)" ;;
+              *.AppImage) echo "Linux — AppImage (qualquer distro x86_64)" ;;
+              *.deb) echo "Linux — pacote Debian/Ubuntu (.deb)" ;;
+              *.rpm) echo "Linux — pacote Fedora/RHEL (.rpm)" ;;
+              *aur-pkgbuild*.zip|*aur*.zip) echo "Arch/CachyOS — PKGBUILD AUR-ready (zip)" ;;
+              *standalone*.tar.gz) echo "Standalone Node — servidor Next.js (precisa Node 20+)" ;;
+              *standalone*.sha256) echo "Checksum SHA-256 do standalone" ;;
+              *.sha256) echo "Checksum SHA-256" ;;
+              *.pkg.tar.zst|*pkg.tar.*) echo "Arch — pacote binário (.pkg.tar.zst)" ;;
+              *) echo "" ;;
+            esac
+          }
+
+          gh release view "$TAG" --json assets --jq '.assets[] | "\(.id)\t\(.name)"' | while IFS=$'\t' read -r id name; do
+            label="$(label_for "$name")"
+            if [[ -z "$label" ]]; then
+              echo "skip unlabeled: $name"
+              continue
+            fi
+            echo "label[$name] = $label"
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/assets/${id}" \
+              -f label="$label" >/dev/null
+          done
+
+          echo "Asset labels updated"
+          gh release view "$TAG" --json url,name,isDraft --jq '"\(.url) title=\(.name) draft=\(.isDraft)"'
