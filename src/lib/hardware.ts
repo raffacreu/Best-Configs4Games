@@ -95,8 +95,14 @@ export async function probeHardware(): Promise<HardwareProfile> {
 
   if (glx) {
     const device = glx.match(/Device:\s*(.+)/);
-    const memory = glx.match(/Video memory:\s*(\d+)\s*MB/i);
+    const renderer = glx.match(/OpenGL renderer string:\s*(.+)/i);
+    const memory =
+      glx.match(/Video memory:\s*(\d+)\s*MB/i) ||
+      glx.match(/Dedicated video memory:\s*(\d+)\s*MB/i);
     if (device) gpu = device[1].replace(/\s*\(0x[0-9a-f]+\)\s*$/i, "").trim();
+    else if (renderer) {
+      gpu = renderer[1].replace(/\/PCIe\/SSE2$/i, "").trim();
+    }
     if (memory) vramGb = Math.round(Number(memory[1]) / 1024);
   }
 
@@ -105,7 +111,16 @@ export async function probeHardware(): Promise<HardwareProfile> {
       .split("\n")
       .find((l) => /VGA|3D|Display/i.test(l) && /AMD|NVIDIA|Intel/i.test(l));
     if (line) {
-      gpu = line.replace(/^.*?:\s*/, "").replace(/\s*\[.*$/, "").trim();
+      // lspci: "01:00.0 VGA compatible controller [0300]: Vendor Device [id] (rev x)"
+      // Do not split on the bus address colon (xx:yy.z).
+      const afterClass = line.match(
+        /(?:VGA compatible controller|3D controller|Display controller)\s*(?:\[[^\]]+\])?\s*:\s*(.+)$/i,
+      );
+      const raw = afterClass?.[1] ?? line;
+      gpu = raw
+        .replace(/\s*\(rev .+\)\s*$/i, "")
+        .replace(/\s*\[[0-9a-f:.]+\]\s*$/i, "")
+        .trim();
     }
   }
 
