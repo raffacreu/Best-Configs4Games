@@ -1,17 +1,15 @@
 # todo.md
 
-## Now / beta 1.3
+## Now / beta 1.4
 
-- [x] Visual rebuild: covers, brand, less cards, why-on-demand
-- [x] Automated local context (distro/driver/res/Hz/Vulkan) without neofetch paste
-- [x] Vulkan preference for PoE2/RDR2 on Linux when supported
-- [x] FPS estimate uses resolution/Hz; no FPS promise
-- [x] ADR 0006 + tests; push; :3001 retestable; media visual-rdr2/poe2
+- [x] Steam Inicialização for any searched game (AppID / ProtonDB / empty-safe)
+- [x] ADR 0008 + AGENTS/milestone; tests win/linux/no-AppID
+- [x] UI capture `steam-inicializacao.png`; push same branch; :3001
 
 ## Next
 
 - [ ] Apply settings to game config files (Linux paths first)
-- [ ] Expand knowledge packs
+- [ ] Expand knowledge packs / verified argv allowlist (title-cited only)
 - [ ] Optional Steam library discovery
 - [ ] Windows probe depth
 
@@ -19,3 +17,4 @@
 
 - Required GPU LLM
 - Promising FPS numbers as measurements
+- Auto-copying ProtonDB launch option strings

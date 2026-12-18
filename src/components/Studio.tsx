@@ -581,6 +581,122 @@ export function Studio() {
                   ))}
                 </div>
 
+                {result.steamLaunch && (
+                  <section
+                    className="mt-8 border-t border-line pt-5"
+                    aria-label="Inicialização no Steam"
+                  >
+                    <h3 className="font-display text-2xl tracking-wide text-ink">
+                      Inicialização no Steam
+                    </h3>
+                    <p className="mt-1 max-w-xl text-sm text-muted">
+                      Separado das opções gráficas. Não executamos comandos e não
+                      copiamos texto não verificado do ProtonDB.
+                    </p>
+
+                    <dl className="mt-4 space-y-3 text-sm">
+                      <div>
+                        <dt className="font-mono text-xs uppercase tracking-[0.14em] text-muted">
+                          AppID
+                        </dt>
+                        <dd className="text-ink">
+                          {result.steamLaunch.steamAppId != null
+                            ? result.steamLaunch.steamAppId
+                            : "indisponível — sem AppID confiável"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="font-mono text-xs uppercase tracking-[0.14em] text-muted">
+                          Versão do Proton (aba Compatibilidade)
+                        </dt>
+                        <dd className="text-ink">
+                          <span className="block font-mono text-xs text-muted">
+                            {result.steamLaunch.protonTool.label}
+                          </span>
+                          {result.steamLaunch.protonTool.recommendation}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="font-mono text-xs uppercase tracking-[0.14em] text-muted">
+                          Opções documentadas Valve (PROTON_*)
+                        </dt>
+                        <dd className="text-muted">
+                          {result.steamLaunch.valveEnv.note}{" "}
+                          <a
+                            href={result.steamLaunch.valveEnv.documentationUrl}
+                            className="text-[var(--steel)] underline-offset-2 hover:underline"
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            docs Proton
+                          </a>
+                          {result.steamLaunch.valveEnv.suggested
+                            ? ` · sugerido: ${result.steamLaunch.valveEnv.suggested}`
+                            : " · campo vazio"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="font-mono text-xs uppercase tracking-[0.14em] text-muted">
+                          Argumentos do jogo
+                        </dt>
+                        <dd className="text-muted">
+                          {result.steamLaunch.gameArgv.verified
+                            ? result.steamLaunch.gameArgv.suggested
+                            : "nenhum verificado"}
+                          <span className="mt-1 block text-sm">
+                            {result.steamLaunch.gameArgv.note}
+                          </span>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="font-mono text-xs uppercase tracking-[0.14em] text-muted">
+                          Launch Options (campo Steam)
+                        </dt>
+                        <dd>
+                          <code className="mt-1 block whitespace-pre-wrap rounded-lg border border-line bg-[var(--bg-soft)] px-3 py-2 font-mono text-sm text-accent">
+                            {result.steamLaunch.launchOptionsField.emptyRecommended
+                              ? "(vazio — recomendado)"
+                              : result.steamLaunch.launchOptionsField.value ||
+                                "(vazio)"}
+                          </code>
+                          <p className="mt-2 text-sm text-muted">
+                            {result.steamLaunch.launchOptionsField.explanation}
+                          </p>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="font-mono text-xs uppercase tracking-[0.14em] text-muted">
+                          ProtonDB
+                        </dt>
+                        <dd className="text-muted">
+                          {result.steamLaunch.protondb.tier
+                            ? `Tier ${result.steamLaunch.protondb.tier}`
+                            : "sem tier"}
+                          {result.steamLaunch.protondb.confidence
+                            ? ` · ${result.steamLaunch.protondb.confidence}`
+                            : ""}
+                          {result.steamLaunch.protondb.total != null
+                            ? ` · ${result.steamLaunch.protondb.total} relatos`
+                            : ""}
+                          <span className="mt-1 block">
+                            {result.steamLaunch.protondb.note}
+                          </span>
+                          {result.steamLaunch.steamAppId != null && (
+                            <a
+                              href={result.steamLaunch.protondb.url}
+                              className="mt-1 inline-block text-[var(--steel)] underline-offset-2 hover:underline"
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              Abrir ProtonDB
+                            </a>
+                          )}
+                        </dd>
+                      </div>
+                    </dl>
+                  </section>
+                )}
+
                 <details className="mt-6 text-xs text-muted">
                   <summary className="cursor-pointer font-mono uppercase tracking-[0.14em]">
                     Fontes · {result.sources.length}

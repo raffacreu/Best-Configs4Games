@@ -1,19 +1,18 @@
-# Milestone — Beta 1.3 (visual + local context)
+# Milestone — Beta 1.4 (Steam initialization)
 
-**Goal:** Cover-led UI + real machine context (CachyOS/driver/res/Hz/Vulkan) guiding settings and FPS estimates for PoE2/RDR2 without promising FPS.
+**Goal:** For any searched game (pack or Steam dynamic), show a safe **Inicialização no Steam** section: AppID → ProtonDB summary, empty launch field unless verified, layers separated (Proton tool / Valve env / game argv).
 
 ## In scope
 
-- [x] Deep visual pass (covers, brand, hierarchy, why-on-demand)
-- [x] Probe: SO, driver, GPU/VRAM, CPU, resolution, Hz, Vulkan
-- [x] Vulkan-first PoE2/RDR2 on Linux when supported
-- [x] Validate game/mode switch; RDR2 quality @ 1080p/100 Hz context
-- [x] Preserve search + favorites; Ollama/fallback/cache intact
-- [x] Docs + tests + same PR branch + :3001 + screenshots
+- [x] Steam launch advice for every recommend (not only PoE2/RDR2)
+- [x] Reliable AppID path; empty + explain when missing
+- [x] ProtonDB summary cache; no free-text flag copy; no execute
+- [x] UI section + Windows/Linux/no-AppID states
+- [x] Tests + docs (ADR 0008) + same branch + :3001 + capture `steam-inicializacao.png`
 
 ## Definition of done
 
-1. `npm test` / `npm run build` pass
-2. Probe on Nero shows CachyOS + RTX 5050 + 1920x1080 @ ~100 Hz + Vulkan
-3. RDR2/PoE2 recommend Vulkan (not DX12) on that probe
-4. Media: `visual-rdr2.png`, `visual-poe2.png` in Project store
+1. `npm test` passes including launch-advice cases
+2. UI shows section for a non-pack Steam search hit with AppID
+3. No AppID / Windows → empty field explained
+4. Media: `steam-inicializacao.png` in Project store

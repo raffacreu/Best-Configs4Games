@@ -5,6 +5,7 @@ import {
 } from "./ai/interpret";
 import { hardwareTier } from "./hardware";
 import { resolveKnowledge } from "./sources/cache";
+import { buildSteamLaunchAdvice } from "./steam/launch-advice";
 import type {
   HardwareProfile,
   RecommendMode,
@@ -110,6 +111,15 @@ export async function recommendSettings(input: {
     });
   }
 
+  const steamAppId =
+    input.steamAppId ?? resolved.pack.steamAppId ?? null;
+  const steamLaunch = await buildSteamLaunchAdvice({
+    gameName: resolved.pack.name,
+    steamAppId,
+    hardware: input.hardware,
+  });
+  sources.push(...steamLaunch.sources);
+
   return {
     mode: input.mode,
     targetFps,
@@ -124,17 +134,22 @@ export async function recommendSettings(input: {
     sources,
     offline: interpreted.interpreter === "structured",
     latencyMs: interpreted.latencyMs,
+    steamLaunch,
   };
 }
 
-/** Sync helper for unit tests (forces structured path). */
+/** Sync helper for unit tests (forces structured path; no ProtonDB network). */
 export function recommendSettingsSync(input: {
   gameId: string;
   hardware: HardwareProfile;
   mode: RecommendMode;
   targetFps?: number;
+  steamAppId?: number;
 }): RecommendationResult {
-  const resolved = resolveKnowledge({ gameId: input.gameId });
+  const resolved = resolveKnowledge({
+    gameId: input.gameId,
+    steamAppId: input.steamAppId,
+  });
   const targetFps = resolveTargetFps({
     mode: input.mode,
     hardware: input.hardware,

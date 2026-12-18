@@ -133,4 +133,46 @@ export type RecommendationResult = {
   sources: RecommendationSource[];
   offline: boolean;
   latencyMs?: number;
+  /** Steam launch / Proton advice for any searched title (pack or dynamic). */
+  steamLaunch?: SteamLaunchAdvice;
+};
+
+/** Steam → Launch Options / Compat advice (never invents unverified flags). */
+export type SteamLaunchAdvice = {
+  steamAppId: number | null;
+  platform: PlatformHint;
+  protonTool: {
+    label: string;
+    recommendation: string;
+    confidence: "none" | "low" | "medium";
+  };
+  valveEnv: {
+    suggested: string | null;
+    documentationUrl: string;
+    note: string;
+  };
+  gameArgv: {
+    suggested: string | null;
+    note: string;
+    verified: boolean;
+  };
+  launchOptionsField: {
+    value: string;
+    emptyRecommended: boolean;
+    explanation: string;
+  };
+  protondb: {
+    steamAppId: number;
+    tier: string | null;
+    trendingTier: string | null;
+    confidence: string | null;
+    score: number | null;
+    total: number | null;
+    url: string;
+    fromCache: boolean;
+    fetchedAt: string;
+    available: boolean;
+    note: string;
+  };
+  sources: RecommendationSource[];
 };
