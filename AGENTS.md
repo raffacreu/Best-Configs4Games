@@ -23,7 +23,7 @@ Primary user: CachyOS / Linux gamer. Windows support is designed for later (see 
 - Covers: Steam CDN via `src/lib/covers.ts`
 - Linux + Vulkan: prefer Vulkan for PoE2/RDR2 when probe confirms it (never invent DX12 on Linux)
 - Graphics menus: PoE2/RDR2 packs use verified in-game names/sections/validValues (ADR 0007); do not invent options; RTX → DLSS Super Resolution when the title supports it (no DLSS 4.x / Frame Gen inferred from GPU alone)
-- Steam init (any searched game): `src/lib/steam/*` — AppID → ProtonDB summary cache + empty Launch Options unless argv verified; separate Proton tool vs Valve `PROTON_*` vs game argv (ADR 0008). Never auto-copy ProtonDB free-text; never execute report commands.
+- Steam init (any searched game): `src/lib/steam/*` — AppID → ProtonDB + Steam platforms cache; default Launch Options **empty**; selectable/copyable options by objective (PROTON_LOG temp diagnostic, MangoHud if probed, verified AppID argv). Distinguishes Proton / native / unknown. Never auto-copy ProtonDB free-text; never execute; never invent FPS gains (ADR 0008).
 - Optional local AI: Ollama CPU-first (`BCG_USE_OLLAMA`, `OLLAMA_MODEL`, `OLLAMA_NUM_GPU=0`)
 - Optional free remote AI: `GROQ_API_KEY` (Groq); graceful offline fallback
 - Showcase packs: Cyberpunk, **Path of Exile 2**, **Red Dead Redemption 2**, plus Elden Ring / CS2 / BG3

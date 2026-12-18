@@ -16,6 +16,8 @@ export type HardwareProfile = {
   refreshHz: number;
   /** True only when vulkaninfo (or equivalent) confirms an instance */
   vulkan: boolean;
+  /** True when `mangohud` binary is on PATH (Linux probe). */
+  mangoHud: boolean;
   notes: string[];
 };
 
@@ -137,25 +139,45 @@ export type RecommendationResult = {
   steamLaunch?: SteamLaunchAdvice;
 };
 
+/** How the title is expected to run on this OS (Steam Store platforms + host). */
+export type SteamRunMode = "windows" | "proton" | "native" | "unknown";
+
+export type SteamLaunchOptionKind =
+  | "empty"
+  | "proton-log"
+  | "mangohud"
+  | "game-argv";
+
+/** Selectable / copyable Launch Options candidate (never auto-executed). */
+export type SteamLaunchOption = {
+  id: string;
+  kind: SteamLaunchOptionKind;
+  label: string;
+  /** Exact string for Steam Launch Options ("" = leave empty). */
+  value: string;
+  summary: string;
+  detail?: string;
+  warning?: string;
+  applicable: boolean;
+  defaultSelected: boolean;
+  sourceUrl: string;
+  sourceTitle: string;
+};
+
 /** Steam → Launch Options / Compat advice (never invents unverified flags). */
 export type SteamLaunchAdvice = {
   steamAppId: number | null;
   platform: PlatformHint;
+  runMode: SteamRunMode;
+  runModeLabel: string;
+  runModeNote: string;
   protonTool: {
     label: string;
     recommendation: string;
     confidence: "none" | "low" | "medium";
   };
-  valveEnv: {
-    suggested: string | null;
-    documentationUrl: string;
-    note: string;
-  };
-  gameArgv: {
-    suggested: string | null;
-    note: string;
-    verified: boolean;
-  };
+  /** Catalog of useful options by objective; default is empty. */
+  options: SteamLaunchOption[];
   launchOptionsField: {
     value: string;
     emptyRecommended: boolean;

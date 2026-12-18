@@ -1,15 +1,16 @@
 # todo.md
 
-## Now / beta 1.4
+## Now / beta 1.5
 
-- [x] Steam Inicialização for any searched game (AppID / ProtonDB / empty-safe)
-- [x] ADR 0008 + AGENTS/milestone; tests win/linux/no-AppID
-- [x] UI capture `steam-inicializacao.png`; push same branch; :3001
+- [x] Selectable Steam launch options (PROTON_LOG, MangoHud, verified argv)
+- [x] Run mode Proton / native / unknown / Windows via Store platforms
+- [x] Concise UI + copy; empty default; docs ADR 0008 amended
+- [x] Tests + capture `steam-inicializacao.png`; push same branch; :3001
 
 ## Next
 
 - [ ] Apply settings to game config files (Linux paths first)
-- [ ] Expand knowledge packs / verified argv allowlist (title-cited only)
+- [ ] Expand verified argv allowlist (title-cited only)
 - [ ] Optional Steam library discovery
 - [ ] Windows probe depth
 
@@ -18,3 +19,4 @@
 - Required GPU LLM
 - Promising FPS numbers as measurements
 - Auto-copying ProtonDB launch option strings
+- Auto-filling Launch Options with unverified community text

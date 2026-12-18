@@ -13,6 +13,7 @@ export const DEMO_HARDWARE: HardwareProfile = {
   resolution: "2560x1440",
   refreshHz: 165,
   vulkan: true,
+  mangoHud: true,
   notes: [
     "Perfil de demonstração — não é a sonda deste host.",
     "Sonda real usa /etc/os-release, /proc, glxinfo, xrandr, vulkaninfo.",
@@ -106,6 +107,7 @@ export async function probeHardware(): Promise<HardwareProfile> {
     return {
       ...DEMO_HARDWARE,
       platform,
+      mangoHud: false,
       notes: [
         ...DEMO_HARDWARE.notes,
         `Plataforma detectada: ${platform}. Sonda nativa Linux; Windows virá depois.`,
@@ -113,20 +115,31 @@ export async function probeHardware(): Promise<HardwareProfile> {
     };
   }
 
-  const [meminfo, cpuinfo, osRelease, glx, xrandr, lspci, nvidiaSmi, vulkan] =
-    await Promise.all([
-      readText("/proc/meminfo"),
-      readText("/proc/cpuinfo"),
-      readText("/etc/os-release"),
-      tryShell("glxinfo", ["-B"]),
-      tryShell("xrandr", []),
-      tryShell("lspci", ["-nn"]),
-      tryShell("nvidia-smi", [
-        "--query-gpu=driver_version,memory.total",
-        "--format=csv,noheader,nounits",
-      ]),
-      tryShell("vulkaninfo", ["--summary"]),
-    ]);
+  const [
+    meminfo,
+    cpuinfo,
+    osRelease,
+    glx,
+    xrandr,
+    lspci,
+    nvidiaSmi,
+    vulkan,
+    mangoHudPath,
+  ] = await Promise.all([
+    readText("/proc/meminfo"),
+    readText("/proc/cpuinfo"),
+    readText("/etc/os-release"),
+    tryShell("glxinfo", ["-B"]),
+    tryShell("xrandr", []),
+    tryShell("lspci", ["-nn"]),
+    tryShell("nvidia-smi", [
+      "--query-gpu=driver_version,memory.total",
+      "--format=csv,noheader,nounits",
+    ]),
+    tryShell("vulkaninfo", ["--summary"]),
+    tryShell("sh", ["-c", "command -v mangohud"]),
+  ]);
+  const mangoHud = Boolean(mangoHudPath);
 
   const ramGb = meminfo ? parseRamGb(meminfo) : null;
   const cpu = cpuinfo ? parseCpuModel(cpuinfo) : null;
@@ -194,10 +207,12 @@ export async function probeHardware(): Promise<HardwareProfile> {
       ...DEMO_HARDWARE,
       platform: "linux",
       distro: distro ?? DEMO_HARDWARE.distro,
+      mangoHud,
       notes: [
         "GPU não detectada neste ambiente — perfil demo coerente.",
         cpu ? `CPU do host (ignorada no demo): ${cpu}` : "",
         distro ? `Distro do host: ${distro}` : "",
+        mangoHud ? "MangoHud detectado no PATH." : "MangoHud não encontrado no PATH.",
         ...DEMO_HARDWARE.notes,
       ].filter(Boolean),
     };
@@ -209,6 +224,7 @@ export async function probeHardware(): Promise<HardwareProfile> {
     driver ? `Driver: ${driver}` : "",
     resolution ? `Display: ${resolution} @ ${refreshHz} Hz` : `Refresh: ${refreshHz} Hz`,
     vulkanOk ? "Vulkan detectado (vulkaninfo)." : "Vulkan não confirmado nesta sonda.",
+    mangoHud ? "MangoHud detectado no PATH." : "MangoHud não encontrado no PATH.",
   ].filter(Boolean);
 
   return {
@@ -223,6 +239,7 @@ export async function probeHardware(): Promise<HardwareProfile> {
     resolution,
     refreshHz,
     vulkan: vulkanOk,
+    mangoHud,
     notes,
   };
 }

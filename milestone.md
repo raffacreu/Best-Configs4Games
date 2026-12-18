@@ -1,18 +1,18 @@
-# Milestone — Beta 1.4 (Steam initialization)
+# Milestone — Beta 1.5 (Steam init options)
 
-**Goal:** For any searched game (pack or Steam dynamic), show a safe **Inicialização no Steam** section: AppID → ProtonDB summary, empty launch field unless verified, layers separated (Proton tool / Valve env / game argv).
+**Goal:** Universal **Inicialização no Steam** with selectable/copyable useful options (not empty-only clones), verified sources, Proton/native/unknown distinction, empty default.
 
 ## In scope
 
-- [x] Steam launch advice for every recommend (not only PoE2/RDR2)
-- [x] Reliable AppID path; empty + explain when missing
-- [x] ProtonDB summary cache; no free-text flag copy; no execute
-- [x] UI section + Windows/Linux/no-AppID states
-- [x] Tests + docs (ADR 0008) + same branch + :3001 + capture `steam-inicializacao.png`
+- [x] Catalog: empty (default), PROTON_LOG (temp), MangoHud if probed, verified AppID argv
+- [x] Steam Store platforms → run mode; ProtonDB tier unchanged
+- [x] Concise UI + details on demand; no execute / no invented FPS gain
+- [x] Tests (non-empty options + fallbacks) + docs + capture `steam-inicializacao.png`
+- [x] Same branch + :3001; no new PR
 
 ## Definition of done
 
-1. `npm test` passes including launch-advice cases
-2. UI shows section for a non-pack Steam search hit with AppID
-3. No AppID / Windows → empty field explained
+1. `npm test` includes launch-advice cases (Proton title, native CS2, no AppID, Windows, no MangoHud)
+2. UI shows a useful selectable option for a non-pack Proton title
+3. Default copy field remains empty until the user selects
 4. Media: `steam-inicializacao.png` in Project store

@@ -21,6 +21,7 @@ import type {
   HardwareProfile,
   RecommendMode,
   RecommendationResult,
+  SteamLaunchAdvice,
 } from "@/lib/types";
 
 const MODES: {
@@ -66,6 +67,9 @@ export function Studio() {
   const [recLoading, setRecLoading] = useState(false);
   const [recError, setRecError] = useState<string | null>(null);
   const [openWhy, setOpenWhy] = useState<string | null>(null);
+  const [steamOptionId, setSteamOptionId] = useState<string>("empty");
+  const [steamDetailId, setSteamDetailId] = useState<string | null>(null);
+  const [steamCopied, setSteamCopied] = useState(false);
   const [, startTransition] = useTransition();
 
   useEffect(() => {
@@ -158,7 +162,12 @@ export function Studio() {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error ?? "Falha na recomendação");
-        if (!cancelled) setResult(data as RecommendationResult);
+        if (!cancelled) {
+          setResult(data as RecommendationResult);
+          setSteamOptionId("empty");
+          setSteamDetailId(null);
+          setSteamCopied(false);
+        }
       } catch (err) {
         if (!cancelled) {
           setResult(null);
@@ -582,119 +591,20 @@ export function Studio() {
                 </div>
 
                 {result.steamLaunch && (
-                  <section
-                    className="mt-8 border-t border-line pt-5"
-                    aria-label="Inicialização no Steam"
-                  >
-                    <h3 className="font-display text-2xl tracking-wide text-ink">
-                      Inicialização no Steam
-                    </h3>
-                    <p className="mt-1 max-w-xl text-sm text-muted">
-                      Separado das opções gráficas. Não executamos comandos e não
-                      copiamos texto não verificado do ProtonDB.
-                    </p>
-
-                    <dl className="mt-4 space-y-3 text-sm">
-                      <div>
-                        <dt className="font-mono text-xs uppercase tracking-[0.14em] text-muted">
-                          AppID
-                        </dt>
-                        <dd className="text-ink">
-                          {result.steamLaunch.steamAppId != null
-                            ? result.steamLaunch.steamAppId
-                            : "indisponível — sem AppID confiável"}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="font-mono text-xs uppercase tracking-[0.14em] text-muted">
-                          Versão do Proton (aba Compatibilidade)
-                        </dt>
-                        <dd className="text-ink">
-                          <span className="block font-mono text-xs text-muted">
-                            {result.steamLaunch.protonTool.label}
-                          </span>
-                          {result.steamLaunch.protonTool.recommendation}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="font-mono text-xs uppercase tracking-[0.14em] text-muted">
-                          Opções documentadas Valve (PROTON_*)
-                        </dt>
-                        <dd className="text-muted">
-                          {result.steamLaunch.valveEnv.note}{" "}
-                          <a
-                            href={result.steamLaunch.valveEnv.documentationUrl}
-                            className="text-[var(--steel)] underline-offset-2 hover:underline"
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            docs Proton
-                          </a>
-                          {result.steamLaunch.valveEnv.suggested
-                            ? ` · sugerido: ${result.steamLaunch.valveEnv.suggested}`
-                            : " · campo vazio"}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="font-mono text-xs uppercase tracking-[0.14em] text-muted">
-                          Argumentos do jogo
-                        </dt>
-                        <dd className="text-muted">
-                          {result.steamLaunch.gameArgv.verified
-                            ? result.steamLaunch.gameArgv.suggested
-                            : "nenhum verificado"}
-                          <span className="mt-1 block text-sm">
-                            {result.steamLaunch.gameArgv.note}
-                          </span>
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="font-mono text-xs uppercase tracking-[0.14em] text-muted">
-                          Launch Options (campo Steam)
-                        </dt>
-                        <dd>
-                          <code className="mt-1 block whitespace-pre-wrap rounded-lg border border-line bg-[var(--bg-soft)] px-3 py-2 font-mono text-sm text-accent">
-                            {result.steamLaunch.launchOptionsField.emptyRecommended
-                              ? "(vazio — recomendado)"
-                              : result.steamLaunch.launchOptionsField.value ||
-                                "(vazio)"}
-                          </code>
-                          <p className="mt-2 text-sm text-muted">
-                            {result.steamLaunch.launchOptionsField.explanation}
-                          </p>
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="font-mono text-xs uppercase tracking-[0.14em] text-muted">
-                          ProtonDB
-                        </dt>
-                        <dd className="text-muted">
-                          {result.steamLaunch.protondb.tier
-                            ? `Tier ${result.steamLaunch.protondb.tier}`
-                            : "sem tier"}
-                          {result.steamLaunch.protondb.confidence
-                            ? ` · ${result.steamLaunch.protondb.confidence}`
-                            : ""}
-                          {result.steamLaunch.protondb.total != null
-                            ? ` · ${result.steamLaunch.protondb.total} relatos`
-                            : ""}
-                          <span className="mt-1 block">
-                            {result.steamLaunch.protondb.note}
-                          </span>
-                          {result.steamLaunch.steamAppId != null && (
-                            <a
-                              href={result.steamLaunch.protondb.url}
-                              className="mt-1 inline-block text-[var(--steel)] underline-offset-2 hover:underline"
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              Abrir ProtonDB
-                            </a>
-                          )}
-                        </dd>
-                      </div>
-                    </dl>
-                  </section>
+                  <SteamLaunchSection
+                    advice={result.steamLaunch}
+                    selectedId={steamOptionId}
+                    detailId={steamDetailId}
+                    copied={steamCopied}
+                    onSelect={setSteamOptionId}
+                    onToggleDetail={(id) =>
+                      setSteamDetailId((cur) => (cur === id ? null : id))
+                    }
+                    onCopied={() => {
+                      setSteamCopied(true);
+                      window.setTimeout(() => setSteamCopied(false), 1600);
+                    }}
+                  />
                 )}
 
                 <details className="mt-6 text-xs text-muted">
@@ -787,6 +697,165 @@ function iconBox(children: ReactNode) {
     >
       {children}
     </svg>
+  );
+}
+
+function SteamLaunchSection({
+  advice,
+  selectedId,
+  detailId,
+  copied,
+  onSelect,
+  onToggleDetail,
+  onCopied,
+}: {
+  advice: SteamLaunchAdvice;
+  selectedId: string;
+  detailId: string | null;
+  copied: boolean;
+  onSelect: (id: string) => void;
+  onToggleDetail: (id: string) => void;
+  onCopied: () => void;
+}) {
+  const visible = advice.options;
+  const selected =
+    visible.find((o) => o.id === selectedId && o.applicable) ??
+    visible.find((o) => o.defaultSelected) ??
+    visible[0];
+  const showValue = selected?.applicable ? (selected.value ?? "") : "";
+
+  return (
+    <section
+      className="mt-8 border-t border-line pt-5"
+      aria-label="Inicialização no Steam"
+    >
+      <h3 className="font-display text-2xl tracking-wide text-ink">
+        Inicialização no Steam
+      </h3>
+      <p className="mt-1 max-w-xl text-sm text-muted">
+        Padrão: campo vazio. Opções abaixo são selecionáveis e copiáveis — nada
+        é executado daqui.
+      </p>
+
+      <p className="mt-3 text-sm text-ink">
+        <span className="font-mono text-xs uppercase tracking-[0.14em] text-muted">
+          AppID
+        </span>{" "}
+        {advice.steamAppId != null ? advice.steamAppId : "indisponível"}
+        <span className="mx-2 text-muted">·</span>
+        <span className="font-mono text-xs uppercase tracking-[0.14em] text-muted">
+          Caminho
+        </span>{" "}
+        {advice.runModeLabel}
+        {advice.protondb.tier ? (
+          <>
+            <span className="mx-2 text-muted">·</span>
+            ProtonDB {advice.protondb.tier}
+          </>
+        ) : null}
+        {advice.steamAppId != null && (
+          <>
+            <span className="mx-2 text-muted">·</span>
+            <a
+              href={advice.protondb.url}
+              className="text-[var(--steel)] underline-offset-2 hover:underline"
+              target="_blank"
+              rel="noreferrer"
+            >
+              ProtonDB
+            </a>
+          </>
+        )}
+      </p>
+      <p className="mt-1 text-sm text-muted">{advice.runModeNote}</p>
+      <p className="mt-1 text-sm text-muted">
+        {advice.protonTool.label}: {advice.protonTool.recommendation}
+      </p>
+
+      <ul className="mt-4 space-y-2" role="listbox" aria-label="Opções de lançamento">
+        {visible.map((opt) => {
+          const active = selected?.id === opt.id;
+          return (
+            <li key={opt.id}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={active}
+                disabled={!opt.applicable}
+                onClick={() => opt.applicable && onSelect(opt.id)}
+                className={`w-full border-l-2 px-3 py-2 text-left transition ${
+                  active
+                    ? "border-accent bg-[var(--bg-soft)]"
+                    : "border-transparent hover:border-line hover:bg-[var(--bg-soft)]/60"
+                } ${!opt.applicable ? "cursor-not-allowed opacity-50" : ""}`}
+              >
+                <span className="block text-sm font-medium text-ink">
+                  {opt.label}
+                  {opt.defaultSelected ? (
+                    <span className="ml-2 font-mono text-[0.65rem] uppercase tracking-[0.12em] text-muted">
+                      padrão
+                    </span>
+                  ) : null}
+                </span>
+                <span className="mt-0.5 block text-sm text-muted">
+                  {opt.summary}
+                </span>
+                {opt.warning && opt.applicable ? (
+                  <span className="mt-1 block text-xs text-accent">
+                    {opt.warning}
+                  </span>
+                ) : null}
+              </button>
+              {(opt.detail || opt.sourceUrl) && (
+                <button
+                  type="button"
+                  className="ml-3 mt-1 text-xs text-[var(--steel)] underline-offset-2 hover:underline"
+                  onClick={() => onToggleDetail(opt.id)}
+                >
+                  {detailId === opt.id ? "Ocultar detalhes" : "Detalhes e fonte"}
+                </button>
+              )}
+              {detailId === opt.id && (
+                <div className="ml-3 mt-1 max-w-xl text-xs text-muted">
+                  {opt.detail}
+                  <a
+                    href={opt.sourceUrl}
+                    className="mt-1 block text-[var(--steel)] underline-offset-2 hover:underline"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {opt.sourceTitle}
+                  </a>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <code className="min-w-[12rem] flex-1 whitespace-pre-wrap rounded-lg border border-line bg-[var(--bg-soft)] px-3 py-2 font-mono text-sm text-accent">
+          {showValue || "(vazio)"}
+        </code>
+        <button
+          type="button"
+          className="border border-line px-3 py-2 text-sm text-ink hover:border-accent hover:text-accent"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(showValue);
+              onCopied();
+            } catch {
+              /* clipboard may be blocked; value still visible */
+            }
+          }}
+        >
+          {copied ? "Copiado" : "Copiar"}
+        </button>
+      </div>
+      <p className="mt-2 text-sm text-muted">
+        {advice.launchOptionsField.explanation}
+      </p>
+    </section>
   );
 }
 

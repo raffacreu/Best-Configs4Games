@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "node --import tsx --test src/lib/recommend.test.ts"
+    "test": "node --import tsx --test src/lib/recommend.test.ts src/lib/steam/launch-advice.test.ts"
   },
   "dependencies": {
     "next": "^16.5.3",

@@ -2,25 +2,21 @@ import type {
   HardwareProfile,
   RecommendationSource,
   SteamLaunchAdvice,
+  SteamLaunchOption,
+  SteamRunMode,
 } from "../types";
 import {
   fetchProtonDbSummary,
   valveProtonRuntimeDocsUrl,
 } from "./protondb";
+import { fetchSteamPlatforms } from "./steam-platforms";
+import { VERIFIED_GAME_ARGV } from "./verified-argv";
 
 export type { SteamLaunchAdvice };
 
-/**
- * Curated game argv only when a cited source confirms the client accepts them
- * for THAT title. PoE2 is intentionally absent (GGG docs are PoE1; PoE2 reports
- * of UNRECOGNIZED flags exist). Prefer empty over inventing.
- */
-const VERIFIED_GAME_ARGV: Record<
-  number,
-  { argv: string; note: string; sourceUrl: string; sourceTitle: string }
-> = {
-  // Intentionally empty for now — add only with title-specific verified sources.
-};
+const VALVE_PROTON_LOG_DOCS = valveProtonRuntimeDocsUrl();
+const MANGOHUD_DOCS =
+  "https://github.com/flightlessmango/MangoHud/blob/master/README.md";
 
 function resolveAppId(input: {
   steamAppId?: number | null;
@@ -30,9 +26,155 @@ function resolveAppId(input: {
   return Math.round(id);
 }
 
+function resolveRunMode(input: {
+  platform: HardwareProfile["platform"];
+  linuxListed: boolean | null;
+}): { mode: SteamRunMode; label: string; note: string } {
+  if (input.platform === "windows") {
+    return {
+      mode: "windows",
+      label: "Windows nativo",
+      note: "Proton e MangoHud não se aplicam. Só argv do jogo se houver fonte verificada.",
+    };
+  }
+  if (input.platform !== "linux") {
+    return {
+      mode: "unknown",
+      label: "Indeterminado",
+      note: "Plataforma não confirmada — deixe o campo vazio até saber se é Linux ou Windows.",
+    };
+  }
+  if (input.linuxListed === true) {
+    return {
+      mode: "native",
+      label: "Linux nativo",
+      note: "Steam lista build Linux. Use Proton só se você forçar na aba Compatibilidade.",
+    };
+  }
+  if (input.linuxListed === false) {
+    return {
+      mode: "proton",
+      label: "Proton",
+      note: "Steam não lista Linux — no Linux o caminho típico é a ferramenta Proton.",
+    };
+  }
+  return {
+    mode: "unknown",
+    label: "Desconhecido",
+    note: "Sem dado confiável de plataforma na loja — não assumimos Proton nem nativo.",
+  };
+}
+
+function buildOptions(input: {
+  platform: HardwareProfile["platform"];
+  runMode: SteamRunMode;
+  steamAppId: number | null;
+  mangoHud: boolean;
+}): SteamLaunchOption[] {
+  const options: SteamLaunchOption[] = [
+    {
+      id: "empty",
+      kind: "empty",
+      label: "Campo vazio",
+      value: "",
+      summary: "Padrão — nada a adicionar nas opções de lançamento.",
+      detail:
+        "Use vazio quando o jogo já sobe bem. Só escolha outra opção se precisar de diagnóstico, medição ou argv documentado.",
+      applicable: true,
+      defaultSelected: true,
+      sourceUrl: "https://help.steampowered.com/",
+      sourceTitle: "Steam — propriedades do jogo",
+    },
+  ];
+
+  const linux = input.platform === "linux";
+  const protonLikely =
+    linux && (input.runMode === "proton" || input.runMode === "unknown");
+
+  options.push({
+    id: "proton-log",
+    kind: "proton-log",
+    label: "Diagnóstico Proton (temporário)",
+    value: "PROTON_LOG=1 %command%",
+    summary: protonLikely
+      ? "Gera log de debug do Proton. Remova depois."
+      : input.runMode === "native"
+        ? "Só se você forçar Proton — build Linux nativa na loja."
+        : "Indisponível neste SO.",
+    detail:
+      "Documentado pela Valve (PROTON_LOG). Escreve em $PROTON_LOG_DIR/steam-$APPID.log (padrão: pasta home). Pode ocupar disco e deixar o jogo mais lento — use só para diagnosticar e apague a opção em seguida.",
+    warning: protonLikely
+      ? "Custo: log grande no disco + possível impacto de desempenho. Remova após o diagnóstico."
+      : undefined,
+    applicable: protonLikely,
+    defaultSelected: false,
+    sourceUrl: VALVE_PROTON_LOG_DOCS,
+    sourceTitle: "Valve Proton — Runtime Config Options",
+  });
+
+  const mangoApplicable =
+    linux &&
+    input.mangoHud &&
+    (input.runMode === "proton" ||
+      input.runMode === "native" ||
+      input.runMode === "unknown");
+
+  options.push({
+    id: "mangohud",
+    kind: "mangohud",
+    label: "Medir FPS (MangoHud)",
+    value: "mangohud %command%",
+    summary: input.mangoHud
+      ? "Overlay de FPS/métricas. Não promete ganho de desempenho."
+      : "MangoHud não está no PATH deste host.",
+    detail: input.mangoHud
+      ? `Documentado no README do MangoHud para Steam. Compatível com ${
+          input.runMode === "native"
+            ? "Linux nativo"
+            : input.runMode === "proton"
+              ? "Proton"
+              : "caminho ainda indeterminado"
+        }. Só mede — não inventamos ganho de FPS.`
+      : "Instale o pacote mangohud da sua distro e rode a sonda de novo. Não assumimos suporte sem o binário.",
+    warning: input.mangoHud
+      ? "Overlay tem custo pequeno de CPU/GPU. Não é otimização."
+      : undefined,
+    applicable: mangoApplicable,
+    defaultSelected: false,
+    sourceUrl: MANGOHUD_DOCS,
+    sourceTitle: "MangoHud — Normal usage (Steam)",
+  });
+
+  const verified =
+    input.steamAppId != null
+      ? VERIFIED_GAME_ARGV[input.steamAppId]
+      : undefined;
+  if (verified) {
+    const value =
+      input.platform === "linux"
+        ? `%command% ${verified.argv}`.trim()
+        : verified.argv;
+    options.push({
+      id: `game-argv-${input.steamAppId}`,
+      kind: "game-argv",
+      label: verified.label,
+      value,
+      summary: verified.summary,
+      detail: verified.detail,
+      applicable: true,
+      defaultSelected: false,
+      sourceUrl: verified.sourceUrl,
+      sourceTitle: verified.sourceTitle,
+    });
+  }
+
+  return options;
+}
+
 /**
  * Build Steam initialization advice for ANY searched game (pack or dynamic).
  * Never invents flags; never copies ProtonDB free-text; never executes anything.
+ * Default recommendation remains empty; useful options are selectable/copyable.
  */
 export async function buildSteamLaunchAdvice(input: {
   gameName: string;
@@ -45,9 +187,16 @@ export async function buildSteamLaunchAdvice(input: {
   const platform = input.hardware.platform;
   const valveDocs = valveProtonRuntimeDocsUrl();
 
-  const protondb = await fetchProtonDbSummary(steamAppId, {
-    allowNetwork: input.allowNetwork,
-  });
+  const [protondb, steamPlatforms] = await Promise.all([
+    fetchProtonDbSummary(steamAppId, { allowNetwork: input.allowNetwork }),
+    fetchSteamPlatforms(steamAppId, { allowNetwork: input.allowNetwork }),
+  ]);
+
+  const { mode: runMode, label: runModeLabel, note: runModeNote } =
+    resolveRunMode({
+      platform,
+      linuxListed: steamPlatforms.available ? steamPlatforms.linux : null,
+    });
 
   const sources: RecommendationSource[] = [
     {
@@ -55,7 +204,14 @@ export async function buildSteamLaunchAdvice(input: {
       title: "Valve Proton — Runtime Config Options",
       kind: "wiki",
       url: valveDocs,
-      note: "Variáveis de ambiente documentadas (PROTON_*). Não são argumentos do jogo.",
+      note: "PROTON_* documentados (ex. PROTON_LOG). Não são argumentos do jogo.",
+    },
+    {
+      id: "mangohud-readme",
+      title: "MangoHud — Steam launch option",
+      kind: "wiki",
+      url: MANGOHUD_DOCS,
+      note: "mangohud %command% — medição, não otimização.",
     },
   ];
 
@@ -67,6 +223,13 @@ export async function buildSteamLaunchAdvice(input: {
       url: protondb.url,
       note: protondb.note,
     });
+    sources.push({
+      id: "steam-store-platforms",
+      title: `Steam Store — plataformas (AppID ${steamAppId})`,
+      kind: "community",
+      url: `https://store.steampowered.com/app/${steamAppId}/`,
+      note: steamPlatforms.note,
+    });
   } else {
     sources.push({
       id: "protondb-no-appid",
@@ -77,22 +240,27 @@ export async function buildSteamLaunchAdvice(input: {
     });
   }
 
-  // --- Proton / compatibility tool (UI dropdown, not launch string) ---
   let protonTool: SteamLaunchAdvice["protonTool"];
   if (platform === "windows") {
     protonTool = {
-      label: "Não aplicável (Windows nativo)",
-      recommendation:
-        "No Windows, a ferramenta Proton não se aplica. Use o cliente nativo Steam; opções de lançamento só se o jogo documentar argv.",
+      label: "Não aplicável (Windows)",
+      recommendation: "Proton fica na aba Compatibilidade só no Linux.",
       confidence: "none",
     };
   } else if (platform === "linux") {
     protonTool = {
-      label: "Ferramenta de compatibilidade Steam (Proton)",
+      label:
+        runMode === "native"
+          ? "Compatibilidade (opcional)"
+          : "Ferramenta Proton",
       recommendation:
-        steamAppId != null && protondb.tier
-          ? `Escolha a versão do Proton em Propriedades → Compatibilidade (padrão Steam, Experimental ou GE/CachyOS se você já usa). Tier ProtonDB atual: ${protondb.tier}${protondb.confidence ? ` · confiança ${protondb.confidence}` : ""}. A versão NÃO entra na string de Launch Options.`
-          : "Escolha a versão do Proton em Propriedades → Compatibilidade. Sem dados suficientes para preferir uma build específica — deixe o padrão Steam ou a que você já usa. A versão NÃO entra na string de Launch Options.",
+        runMode === "native"
+          ? "Build Linux na loja — deixe Compatibilidade desligada salvo problema conhecido."
+          : steamAppId != null && protondb.tier
+            ? `Escolha o Proton em Compatibilidade. Tier ProtonDB: ${protondb.tier}${
+                protondb.confidence ? ` · ${protondb.confidence}` : ""
+              }. A versão não entra na string de lançamento.`
+            : "Escolha o Proton em Compatibilidade (padrão Steam ou o que você já usa). Sem build preferida inventada.",
       confidence:
         steamAppId != null && protondb.tier && protondb.available
           ? "low"
@@ -100,24 +268,12 @@ export async function buildSteamLaunchAdvice(input: {
     };
   } else {
     protonTool = {
-      label: "Plataforma indeterminada",
-      recommendation:
-        "Não foi possível afirmar Linux vs Windows. Deixe Launch Options vazio até confirmar a plataforma.",
+      label: "Indeterminado",
+      recommendation: "Confirme o SO antes de alterar Compatibilidade.",
       confidence: "none",
     };
   }
 
-  // --- Valve env: never auto-fill PROTON_* without curated title rule ---
-  const valveEnv: SteamLaunchAdvice["valveEnv"] = {
-    suggested: null,
-    documentationUrl: valveDocs,
-    note:
-      platform === "linux"
-        ? "Referência Valve para PROTON_* (ex.: PROTON_LOG=1). Não preenchemos o campo automaticamente — só sob necessidade documentada."
-        : "Variáveis Proton são irrelevantes no Windows nativo.",
-  };
-
-  // --- Game argv: only verified allowlist ---
   const verified =
     steamAppId != null ? VERIFIED_GAME_ARGV[steamAppId] : undefined;
   if (verified) {
@@ -126,63 +282,37 @@ export async function buildSteamLaunchAdvice(input: {
       title: verified.sourceTitle,
       kind: "community",
       url: verified.sourceUrl,
-      note: verified.note,
+      note: verified.summary,
     });
   }
 
-  const gameArgv: SteamLaunchAdvice["gameArgv"] = verified
-    ? {
-        suggested: verified.argv,
-        note: verified.note,
-        verified: true,
-      }
-    : {
-        suggested: null,
-        note:
-          steamAppId == null
-            ? "Sem AppID confiável — não sugerimos argumentos específicos do executável."
-            : `Sem argv verificado para este título (AppID ${steamAppId}). Relatos comunitários não bastam para preencher o campo; deixe vazio ou leia a fonte citada.`,
-        verified: false,
-      };
+  const options = buildOptions({
+    platform,
+    runMode,
+    steamAppId,
+    mangoHud: Boolean(input.hardware.mangoHud),
+  });
 
-  // --- Launch Options field composition ---
-  let launchValue = "";
-  let emptyRecommended = true;
-  let explanation: string;
-
-  if (platform === "windows") {
-    if (verified?.argv) {
-      launchValue = verified.argv;
-      emptyRecommended = false;
-      explanation = `Windows: apenas argv do jogo verificados. Valor sugerido: ${verified.argv}`;
-    } else {
-      explanation =
-        "Windows: recomendamos deixar Launch Options vazio (sem Proton). Sem argv verificado para este título.";
-    }
-  } else if (platform !== "linux") {
-    explanation =
-      "Plataforma não confirmada — deixe Launch Options vazio. Não inventamos flags.";
-  } else if (steamAppId == null) {
-    explanation =
-      "Linux sem Steam AppID confiável: não montamos string de lançamento. Deixe o campo vazio e use a busca Steam/ProtonDB quando tiver o AppID.";
-  } else if (verified?.argv) {
-    launchValue = `%command% ${verified.argv}`.trim();
-    emptyRecommended = false;
-    explanation = `Linux: argv do jogo verificados após %command%. Versão do Proton fica só na aba Compatibilidade.`;
-  } else {
-    explanation =
-      `Linux · AppID ${steamAppId}: sem flags verificadas para este título. Deixe Launch Options vazio. Consulte ProtonDB (tier${protondb.tier ? ` ${protondb.tier}` : ""}) só como leitura — não copiamos texto de relatos.`;
-  }
+  const explanation =
+    platform === "windows"
+      ? verified
+        ? "Windows: campo vazio por padrão. Há argv verificado selecionável abaixo."
+        : "Windows: deixe vazio — sem Proton e sem argv verificado para este título."
+      : platform !== "linux"
+        ? "SO não confirmado — deixe vazio."
+        : "Padrão: campo vazio. Selecione e copie uma opção útil só se precisar — não executamos nada daqui.";
 
   return {
     steamAppId,
     platform,
+    runMode,
+    runModeLabel,
+    runModeNote,
     protonTool,
-    valveEnv,
-    gameArgv,
+    options,
     launchOptionsField: {
-      value: launchValue,
-      emptyRecommended,
+      value: "",
+      emptyRecommended: true,
       explanation,
     },
     protondb,
