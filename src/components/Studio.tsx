@@ -508,29 +508,47 @@ export function Studio() {
                     </p>
                   )}
 
-                <ul className="mt-6 divide-y divide-line">
-                  {result.settings.map((s) => {
-                    const open = openWhy === s.name;
-                    return (
-                      <li key={s.name} className="py-3">
-                        <button
-                          type="button"
-                          className="flex w-full items-baseline justify-between gap-4 text-left"
-                          onClick={() => setOpenWhy(open ? null : s.name)}
-                          aria-expanded={open}
-                        >
-                          <span className="text-sm text-ink">{s.name}</span>
-                          <span className="font-mono text-sm text-accent">
-                            {s.value}
-                          </span>
-                        </button>
-                        {open && (
-                          <p className="mt-2 text-sm text-muted">{s.rationale}</p>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
+                <div className="mt-6 space-y-5">
+                  {groupSettingsBySection(result.settings).map((group) => (
+                    <div key={group.section}>
+                      <h3 className="font-mono text-xs uppercase tracking-[0.16em] text-muted">
+                        {group.section}
+                      </h3>
+                      <ul className="mt-1 divide-y divide-line">
+                        {group.items.map((s) => {
+                          const open = openWhy === s.name;
+                          return (
+                            <li key={s.name} className="py-2.5">
+                              <button
+                                type="button"
+                                className="flex w-full items-baseline justify-between gap-4 text-left"
+                                onClick={() =>
+                                  setOpenWhy(open ? null : s.name)
+                                }
+                                aria-expanded={open}
+                              >
+                                <span className="text-sm text-ink">
+                                  {s.name}
+                                </span>
+                                <span className="font-mono text-sm text-accent">
+                                  {s.value}
+                                </span>
+                              </button>
+                              {open && (
+                                <p className="mt-2 text-sm text-muted">
+                                  {s.rationale}
+                                  {s.conditionNote
+                                    ? ` · ${s.conditionNote}`
+                                    : ""}
+                                </p>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
 
                 <details className="mt-6 text-xs text-muted">
                   <summary className="cursor-pointer font-mono uppercase tracking-[0.14em]">
@@ -556,6 +574,22 @@ export function Studio() {
       </div>
     </div>
   );
+}
+
+function groupSettingsBySection(
+  settings: RecommendationResult["settings"],
+): Array<{ section: string; items: RecommendationResult["settings"] }> {
+  const order: string[] = [];
+  const map = new Map<string, RecommendationResult["settings"]>();
+  for (const s of settings) {
+    const section = s.section?.trim() || "Graphics";
+    if (!map.has(section)) {
+      map.set(section, []);
+      order.push(section);
+    }
+    map.get(section)!.push(s);
+  }
+  return order.map((section) => ({ section, items: map.get(section)! }));
 }
 
 function HwChip({

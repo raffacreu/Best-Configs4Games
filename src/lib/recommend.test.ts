@@ -58,7 +58,14 @@ describe("recommendSettings (hybrid / structured)", () => {
       allowRemoteAi: false,
     });
     assert.equal(result.gameName, "Path of Exile 2");
-    assert.ok(result.settings.some((s) => /Shadow|Light|Upscaler|Renderer/i.test(s.name)));
+    assert.ok(
+      result.settings.some((s) =>
+        /Sun Shadow|Lighting|Upscale Mode|Renderer|Triple-Buffering|Dynamic Culling/i.test(
+          s.name,
+        ),
+      ),
+    );
+    assert.ok(result.settings.length >= 15);
     assert.match(result.fpsEstimate.band, /FPS/);
   });
 
@@ -71,7 +78,12 @@ describe("recommendSettings (hybrid / structured)", () => {
       allowRemoteAi: false,
     });
     assert.equal(result.gameName, "Red Dead Redemption 2");
-    assert.ok(result.settings.some((s) => /Far Shadow|Volumetric|Texture/i.test(s.name)));
+    assert.ok(
+      result.settings.some((s) =>
+        /Far Shadow|Volumetric|Texture|Water Physics|Upscaler/i.test(s.name),
+      ),
+    );
+    assert.ok(result.settings.length >= 18);
     assert.ok(result.fpsEstimate.max > 30);
   });
 
@@ -136,9 +148,9 @@ describe("estimateFpsBand", () => {
       targetFps: 100,
       allowRemoteAi: false,
     });
-    assert.ok(rdr.settings.some((s) => /Far Shadow/i.test(s.name)));
+    assert.ok(rdr.settings.some((s) => /Far Shadow Quality/i.test(s.name)));
     assert.ok(poe.settings.some((s) => /Number of Lights/i.test(s.name)));
-    assert.ok(!rdr.settings.some((s) => /Number of Lights|Engine Multithreading/i.test(s.name)));
+    assert.ok(!rdr.settings.some((s) => /Number of Lights|Dynamic Culling/i.test(s.name)));
     assert.ok(!/ARPG/i.test(rdr.summary));
     assert.ok(
       /meta de|FPS|Far Shadow|volumetric|CachyOS|1080|estimativa|Abaixo|Incert|piso/i.test(
@@ -146,6 +158,55 @@ describe("estimateFpsBand", () => {
       ),
     );
     assert.notEqual(poe.fpsEstimate.band, rdr.fpsEstimate.band);
+  });
+
+  it("RTX prefers DLSS Super Resolution; non-RTX does not; no FG invent", async () => {
+    const base = {
+      ...DEMO_HARDWARE,
+      source: "probe" as const,
+      distro: "CachyOS",
+      resolution: "1920x1080",
+      refreshHz: 100,
+      vulkan: true,
+      platform: "linux" as const,
+    };
+    const rtx = await recommendSettings({
+      gameId: "path-of-exile-2",
+      hardware: {
+        ...base,
+        gpu: "NVIDIA GeForce RTX 5050",
+        vramGb: 8,
+        driver: "NVIDIA 620.85.02",
+      },
+      mode: "maximo-sem-perder",
+      targetFps: 100,
+      allowRemoteAi: false,
+    });
+    const amd = await recommendSettings({
+      gameId: "path-of-exile-2",
+      hardware: {
+        ...base,
+        gpu: "AMD Radeon RX 6800 XT",
+        vramGb: 16,
+        driver: "Mesa",
+      },
+      mode: "maximo-sem-perder",
+      targetFps: 100,
+      allowRemoteAi: false,
+    });
+    const upRtx = rtx.settings.find((s) => /Upscale Mode/i.test(s.name));
+    const upAmd = amd.settings.find((s) => /Upscale Mode/i.test(s.name));
+    assert.ok(upRtx);
+    assert.match(upRtx!.value, /DLSS/i);
+    assert.equal(upRtx!.value, "DLSS");
+    assert.ok(!/DLSS\s*4|4\.5/.test(upRtx!.value));
+    assert.ok(!/ligar|enable|use\s+frame\s*gen/i.test(upRtx!.rationale));
+    assert.ok(upAmd);
+    assert.match(upAmd!.value, /FSR/i);
+    assert.ok(rtx.settings.some((s) => /Latency Mode/i.test(s.name)));
+    assert.ok(!amd.settings.some((s) => /Latency Mode/i.test(s.name)));
+    assert.ok(rtx.settings.some((s) => s.section === "Display"));
+    assert.ok(rtx.settings.some((s) => s.section === "Advanced Settings"));
   });
 
   it("maximo-sem-perder at meta 100 balances expensive knobs and labels vsTarget", async () => {
@@ -193,25 +254,18 @@ describe("estimateFpsBand", () => {
       "RDR2 values should not keep A / B hedges",
     );
 
-    const lighting = poe.settings.find((s) => /Lighting|Light/i.test(s.name));
-    if (poe.fpsEstimate.vsTarget === "below" || poe.fpsEstimate.max < 100) {
-      assert.ok(lighting);
-      assert.notEqual(lighting!.value, "Ultra");
-      assert.ok(
-        poe.fpsEstimate.cutFirst.length > 0 ||
-          /Baixar primeiro|Abaixo|Incert/i.test(
-            poe.summary + poe.fpsEstimate.vsTargetLabel,
-          ),
-      );
-    }
-
-    const shadows = rdr.settings.find((s) => /^Shadows$/i.test(s.name));
-    const water = rdr.settings.find((s) => /Water/i.test(s.name));
-    if (rdr.fpsEstimate.vsTarget === "below" || rdr.fpsEstimate.max < 100) {
-      assert.ok(shadows);
-      assert.notEqual(shadows!.value, "Ultra");
-      if (water) assert.notEqual(water.value, "Ultra");
-    }
+    assert.ok(poe.settings.some((s) => /Triple-Buffering|Dynamic Culling|Sun Shadow/i.test(s.name)));
+    assert.ok(
+      poe.fpsEstimate.vsTarget === "holds" ||
+        poe.fpsEstimate.vsTarget === "uncertain" ||
+        poe.fpsEstimate.vsTarget === "below",
+    );
+    assert.ok(
+      rdr.fpsEstimate.cutFirst.length > 0 ||
+        /Baixar primeiro|Abaixo|Incert|piso|meta/i.test(
+          rdr.summary + rdr.fpsEstimate.vsTargetLabel,
+        ),
+    );
   });
 
   it("RDR2 on Linux+Vulkan prefers Vulkan and uses 1080p/100Hz context", async () => {

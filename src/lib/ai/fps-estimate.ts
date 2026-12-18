@@ -31,15 +31,25 @@ function valueLooksLight(value: string): boolean {
 }
 
 function upscalerBoost(settings: SettingRecommendation[]): number {
-  const up = settings.find((s) =>
-    /FSR|DLSS|upscaler|anti-?alias|dynamic resolution/i.test(s.name),
+  const mode = settings.find((s) =>
+    /^Upscale Mode$|^Upscaler$/i.test(s.name),
   );
-  if (!up) return 0;
-  if (/performance/i.test(up.value)) return 28;
-  if (/balanced|equilibrado/i.test(up.value)) return 18;
-  if (/quality|qualidade/i.test(up.value)) return 10;
-  if (/desligado|off|native|nativo/i.test(up.value)) return -4;
-  return 6;
+  const quality = settings.find((s) =>
+    /^Image Quality$|^DLSS \/ FSR Quality$/i.test(s.name),
+  );
+  const modeVal = mode?.value ?? "";
+  const qVal = quality?.value ?? modeVal;
+  if (/no upscale|off|desligado|native|nativo|taa$/i.test(modeVal) && !/DLSS|FSR|XeSS|NIS/i.test(modeVal)) {
+    return /taa/i.test(modeVal) ? 2 : -2;
+  }
+  if (/DLSS|FSR|XeSS|NIS/i.test(modeVal) || /DLSS|FSR|XeSS|NIS/i.test(qVal)) {
+    if (/ultra\s*performance/i.test(qVal)) return 30;
+    if (/performance/i.test(qVal)) return 24;
+    if (/balanced|equilibrado|67%/i.test(qVal)) return 16;
+    if (/quality|qualidade|77%/i.test(qVal)) return 10;
+    return 12;
+  }
+  return 0;
 }
 
 function rawCenter(input: {
@@ -63,15 +73,22 @@ function rawCenter(input: {
   }
 
   let penalty = 0;
+  const seenGroups = new Set<string>();
   for (const row of guidance.settings) {
     const chosen = input.settings.find((s) => s.name === row.name);
     if (!chosen) continue;
-    if (valueLooksHeavy(chosen.value)) penalty += COST_PENALTY[row.cost];
-    else if (valueLooksLight(chosen.value)) {
-      penalty -= Math.round(COST_PENALTY[row.cost] * 0.35);
-    }
+    // One penalty per costGroup — Water Quality + Water Physics don't triple-count
+    const groupKey = row.costGroup ?? `solo:${row.name}`;
+    if (seenGroups.has(groupKey)) continue;
+    const heavy = valueLooksHeavy(chosen.value);
+    const light = valueLooksLight(chosen.value);
+    if (!heavy && !light) continue;
+    seenGroups.add(groupKey);
+    if (heavy) penalty += COST_PENALTY[row.cost];
+    else penalty -= Math.round(COST_PENALTY[row.cost] * 0.35);
   }
 
+  // Upscaler boost once (costGroup upscaler already skipped duplicates above)
   center = center - penalty + upscalerBoost(input.settings);
 
   const vram = input.hardware.vramGb ?? 6;

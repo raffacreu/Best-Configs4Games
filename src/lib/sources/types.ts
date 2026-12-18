@@ -1,4 +1,7 @@
 import type { FpsEstimate, RecommendMode, SettingRecommendation } from "../types";
+import type { MenuCoverage, SettingCondition, TierValues } from "./menu-types";
+
+export type { MenuCoverage, MenuSettingDef, SettingCondition, TierValues } from "./menu-types";
 
 /** One cited public/community knowledge unit used to drive settings. */
 export type SourceCitation = {
@@ -9,22 +12,22 @@ export type SourceCitation = {
   note: string;
 };
 
+export type ModeSettingGuidance = {
+  name: string;
+  section?: string;
+  validValues?: string[];
+  byTier: TierValues;
+  why: string;
+  cost: "low" | "medium" | "high" | "extreme";
+  costGroup?: string;
+  requires?: SettingCondition;
+  exclusiveWith?: string[];
+  citationIds?: string[];
+};
+
 export type ModeGuidance = {
   summaryHint: string;
-  /** Named in-game settings with baseline values before hardware shaping. */
-  settings: Array<{
-    name: string;
-    byTier: {
-      entry: string;
-      mid: string;
-      high: string;
-      ultra: string;
-    };
-    /** Why this knob matters, grounded in the cited sources. */
-    why: string;
-    /** Cost signal used by the light interpreter (CPU/GPU/VRAM). */
-    cost: "low" | "medium" | "high" | "extreme";
-  }>;
+  settings: ModeSettingGuidance[];
 };
 
 export type GameKnowledgePack = {
@@ -35,10 +38,23 @@ export type GameKnowledgePack = {
   genre: string;
   engine: string;
   settingKeys: string[];
-  /** Public sources that informed this pack (documented, not scraped live). */
   citations: SourceCitation[];
   modes: Record<RecommendMode, ModeGuidance>;
-  /** Optional FPS band hints keyed by mode + tier. */
+  /** Verified in-game menu coverage (Graphics tab etc.) — never overclaim. */
+  menuCoverage?: MenuCoverage[];
+  /**
+   * Declared upscaler support from verified sources (names only — no version inventing).
+   * Frame generation must be explicit; absence means do not recommend FG.
+   */
+  upscalerSupport?: {
+    dlssSuperResolution?: boolean;
+    fsr?: boolean;
+    xess?: boolean;
+    nis?: boolean;
+    /** Only true when a cited source confirms FG for this title. */
+    frameGeneration?: boolean;
+    notes?: string;
+  };
   fpsHints?: Partial<
     Record<RecommendMode, Partial<Record<"entry" | "mid" | "high" | "ultra", string>>>
   >;

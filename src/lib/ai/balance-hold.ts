@@ -2,10 +2,14 @@ import type { SettingRecommendation } from "../types";
 import type { GameKnowledgePack, ModeGuidance } from "../sources/types";
 
 const STEP_DOWN = [
-  [/ultra|psycho|máximo|maximo|overdrive/i, "Alto"],
-  [/alto|high|qualidade\s*\(/i, "Médio"],
-  [/médio|medium|equilibrado|balanced/i, "Baixo"],
-  [/baixo|low/i, "Baixo"],
+  [/ultra|psycho|máximo|maximo|overdrive/i, "High"],
+  [/^(alto|high)$/i, "Medium"],
+  [/médio|medium|equilibrado|balanced/i, "Low"],
+  [/baixo|low/i, "Low"],
+  [/shadows\s*\+\s*global/i, "Shadows"],
+  [/on\s*\+\s*boost/i, "On"],
+  [/quality/i, "Balanced"],
+  [/balanced/i, "Performance"],
 ] as const;
 
 /** Pick a single unambiguous value (no "A / B" hedges). */
@@ -17,16 +21,40 @@ export function clarifyValue(value: string): string {
   return left || trimmed;
 }
 
-function stepDownValue(value: string): string | null {
+function stepDownValue(
+  value: string,
+  validValues?: string[],
+): string | null {
   const clear = clarifyValue(value);
+  if (validValues?.length) {
+    const idx = validValues.findIndex(
+      (v) => v.toLowerCase() === clear.toLowerCase(),
+    );
+    // Prefer stepping toward earlier (usually cheaper) entries when ordered Low→High
+    if (idx > 0) return validValues[idx - 1];
+    // Quality ladders often listed Performance→Quality — step toward Performance
+    const qualityOrder = [
+      "Ultra Performance",
+      "Performance",
+      "Balanced",
+      "Quality",
+    ];
+    const qIdx = qualityOrder.findIndex(
+      (q) => q.toLowerCase() === clear.toLowerCase(),
+    );
+    if (qIdx > 0 && validValues.includes(qualityOrder[qIdx - 1])) {
+      return qualityOrder[qIdx - 1];
+    }
+    if (idx === 0) return null;
+  }
   for (const [re, next] of STEP_DOWN) {
     if (re.test(clear) && next.toLowerCase() !== clear.toLowerCase()) {
-      return next;
+      if (!validValues?.length || validValues.some((v) => v === next)) {
+        return next;
+      }
     }
   }
-  if (/quality|qualidade/i.test(clear)) return "Equilibrado";
-  if (/equilibrado|balanced/i.test(clear)) return "Performance";
-  if (/native|nativo|off|desligado/i.test(clear)) return null;
+  if (/native|nativo|^off$|desligado|no upscale/i.test(clear)) return null;
   return null;
 }
 
@@ -69,7 +97,7 @@ export function balanceTowardTarget(input: {
         if (/renderer|graphics api|api gr[aá]fica|multithreading/i.test(s.name)) {
           return null;
         }
-        const next = stepDownValue(s.value);
+        const next = stepDownValue(s.value, meta.validValues);
         if (!next) return null;
         return { idx, name: s.name, cost: meta.cost, next };
       })
@@ -102,7 +130,7 @@ export function balanceTowardTarget(input: {
     .map((s) => {
       const meta = byName.get(s.name);
       if (!meta || meta.cost === "low") return null;
-      if (!stepDownValue(s.value)) return null;
+      if (!stepDownValue(s.value, meta.validValues)) return null;
       if (/renderer|graphics api|api gr[aá]fica/i.test(s.name)) return null;
       return { name: s.name, cost: meta.cost };
     })

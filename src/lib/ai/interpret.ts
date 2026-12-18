@@ -1,3 +1,4 @@
+import { applyMenuPostProcess } from "./apply-menu";
 import { balanceTowardTarget, clarifyValue } from "./balance-hold";
 import {
   estimateCenterFps,
@@ -45,15 +46,15 @@ function buildPrompt(input: {
 
   return {
     system:
-      'Responda APENAS um objeto JSON com chaves "summary" (string curta em pt-BR) e "settings" (array). Cada setting: name, value, rationale. Sem reticências.',
-    user: `Ajuste a baseline ao hardware. Mantenha os MESMOS name do JSON abaixo; mude value só se VRAM/FPS exigir.
+      'Responda APENAS um objeto JSON com chaves "summary" (string curta em pt-BR) e "settings" (array). Cada setting: name, value, rationale. Use APENAS os name da baseline; values devem estar entre os válidos implícitos. Sem inventar opções. Sem reticências. Não invente Frame Generation nem versão de DLSS.',
+    user: `Ajuste a baseline ao hardware. Mantenha TODOS os name do JSON; mude value só se VRAM/FPS exigir.
 
 Jogo: ${input.pack.name}
 Modo: ${modeLabel}
 FPS alvo: ${input.mode === "maximo-grafico" ? "ignorar" : input.targetFps}
 SO: ${input.hardware.distro ?? input.hardware.platform} | GPU: ${input.hardware.gpu} | Driver: ${input.hardware.driver ?? "?"} | VRAM: ${input.hardware.vramGb ?? "?"} GB
 Display: ${input.hardware.resolution ?? "?"} @ ${input.hardware.refreshHz} Hz | Vulkan: ${input.hardware.vulkan ? "sim" : "não"} | tier: ${input.tier}
-No Linux com Vulkan=sim, prefira Vulkan (não sugira DX12). Se VRAM < 8: baixe texturas Ultra / efeitos extremos em desempenho. Não prometa FPS.
+No Linux com Vulkan=sim, prefira Vulkan (não sugira DX12). Se GPU RTX e o jogo lista DLSS, prefira DLSS Super Resolution (sem versão 4.x nem Frame Gen). Senão FSR/NIS/No Upscale. Se VRAM < 8: baixe texturas High/Ultra. Não prometa FPS.
 
 baseline_json=${JSON.stringify({ summary: input.pack.modes[input.mode].summaryHint, settings: baseline })}`,
   };
@@ -204,7 +205,17 @@ export function interpretStructured(input: {
       name: row.name,
       value,
       rationale: `${why}${vramNote}`,
+      section: row.section,
     };
+  });
+
+  settings = applyMenuPostProcess({
+    pack: input.pack,
+    hardware: input.hardware,
+    mode: input.mode,
+    targetFps: input.targetFps,
+    guidance: guidance.settings,
+    settings,
   });
 
   let cutFirst: string[] = [];
@@ -232,6 +243,16 @@ export function interpretStructured(input: {
     cutFirst = balanced.cutFirst;
     cutsApplied = balanced.cutsApplied;
   }
+
+  // Re-apply upscaler after balance so cuts don't replace DLSS with random FSR hedges
+  settings = applyMenuPostProcess({
+    pack: input.pack,
+    hardware: input.hardware,
+    mode: input.mode,
+    targetFps: input.targetFps,
+    guidance: guidance.settings,
+    settings,
+  });
 
   const fpsEstimate = estimateFpsBand({
     pack: input.pack,
@@ -310,10 +331,18 @@ async function tryOllamaInterpret(input: {
   );
   if (!parsed) return null;
 
-  let settings = parsed.settings.map((s) => ({
-    ...s,
-    value: clarifyValue(s.value),
-  }));
+  const guidance = input.pack.modes[input.mode].settings;
+  let settings = applyMenuPostProcess({
+    pack: input.pack,
+    hardware: input.hardware,
+    mode: input.mode,
+    targetFps: input.targetFps,
+    guidance,
+    settings: parsed.settings.map((s) => ({
+      ...s,
+      value: clarifyValue(s.value),
+    })),
+  });
   let cutFirst: string[] = [];
 
   if (
@@ -337,6 +366,15 @@ async function tryOllamaInterpret(input: {
     settings = balanced.settings;
     cutFirst = balanced.cutFirst;
   }
+
+  settings = applyMenuPostProcess({
+    pack: input.pack,
+    hardware: input.hardware,
+    mode: input.mode,
+    targetFps: input.targetFps,
+    guidance,
+    settings,
+  });
 
   const fpsEstimate = estimateFpsBand({
     pack: input.pack,
@@ -411,10 +449,18 @@ async function tryGroqInterpret(input: {
     );
     if (!parsed) return null;
 
-    let settings = parsed.settings.map((s) => ({
-      ...s,
-      value: clarifyValue(s.value),
-    }));
+    const guidance = input.pack.modes[input.mode].settings;
+    let settings = applyMenuPostProcess({
+      pack: input.pack,
+      hardware: input.hardware,
+      mode: input.mode,
+      targetFps: input.targetFps,
+      guidance,
+      settings: parsed.settings.map((s) => ({
+        ...s,
+        value: clarifyValue(s.value),
+      })),
+    });
     let cutFirst: string[] = [];
     if (
       (input.mode === "maximo-sem-perder" || input.mode === "desempenho") &&
@@ -437,6 +483,15 @@ async function tryGroqInterpret(input: {
       settings = balanced.settings;
       cutFirst = balanced.cutFirst;
     }
+
+    settings = applyMenuPostProcess({
+      pack: input.pack,
+      hardware: input.hardware,
+      mode: input.mode,
+      targetFps: input.targetFps,
+      guidance,
+      settings,
+    });
 
     const fpsEstimate = estimateFpsBand({
       pack: input.pack,

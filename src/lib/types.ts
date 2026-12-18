@@ -65,6 +65,12 @@ export type SettingRecommendation = {
   name: string;
   value: string;
   rationale: string;
+  /** In-game menu section when known from a verified pack. */
+  section?: string;
+  /** False when the row is hidden by a hardware/setting condition. */
+  available?: boolean;
+  /** Short note when a conditional alternative was chosen. */
+  conditionNote?: string;
 };
 
 export type RecommendationSource = {
