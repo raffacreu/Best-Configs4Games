@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Best Configs4Games
+Comment=Recomendações de settings gráficos
+Exec=best-configs4games %U
+Icon=best-configs4games
+Terminal=false
+Type=Application
+Categories=Utility;Game;
+StartupWMClass=best-configs4games

@@ -1,0 +1,141 @@
+name: Desktop release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to pack/publish (e.g. v0.1.0-beta.2)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install system packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm fakeroot dpkg
+
+      - name: Install, test, pack desktop (Linux)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm ci
+          npm test
+          npm run desktop:pack
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-linux
+          path: |
+            dist/desktop/*.AppImage
+            dist/desktop/*.deb
+            dist/desktop/*.rpm
+            dist/desktop/*.sha256
+            dist/desktop/*.pkg.tar.*
+            packaging/arch/**
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install, test, pack desktop (Windows)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          BCG_DESKTOP_TARGETS: "--win nsis portable"
+        shell: bash
+        run: |
+          npm ci
+          npm test
+          npm run build
+          mkdir -p .next/standalone/.next
+          rm -rf .next/standalone/.next/static
+          cp -a .next/static .next/standalone/.next/static
+          npx electron-builder --config desktop/electron-builder.yml --win nsis portable
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-windows
+          path: |
+            dist/desktop/*setup*.exe
+            dist/desktop/*portable*.exe
+            dist/desktop/*.sha256
+
+  publish:
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Publish desktop assets to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p upload
+          find artifacts -type f \( \
+            -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \
+            -o -name '*.exe' -o -name '*.pkg.tar.*' -o -name '*.sha256' \
+          \) -exec cp -v {} upload/ \;
+
+          # Also ship AUR-ready PKGBUILD tree as a zip
+          if [[ -d packaging/arch ]]; then
+            zip -r "upload/best-configs4games-${TAG}-aur-pkgbuild.zip" packaging/arch
+          elif [[ -d artifacts/desktop-linux ]]; then
+            # packaging may arrive via linux artifact
+            find artifacts -type d -name arch | head -1 | while read -r d; do
+              zip -r "upload/best-configs4games-${TAG}-aur-pkgbuild.zip" "$d"
+            done
+          fi
+
+          ls -lh upload/
+
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" \
+              --title "${TAG} — desktop + standalone" \
+              --notes "Desktop (Electron) + web standalone beta. See README for installers." \
+              --prerelease \
+              --latest=false \
+              --verify-tag
+          fi
+
+          gh release upload "$TAG" upload/* --clobber
+          gh release edit "$TAG" --draft=false --prerelease
+          gh release view "$TAG" --json url,isDraft --jq '"\(.url) draft=\(.isDraft)"'

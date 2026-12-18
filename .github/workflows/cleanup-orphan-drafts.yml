@@ -1,0 +1,40 @@
+# Cleanup orphan draft releases (e.g. left by tag retarget races).
+name: Cleanup orphan draft releases
+
+on:
+  push:
+    branches:
+      - cursor/best-configs4games-beta-8a25
+    paths:
+      - ".github/workflows/cleanup-orphan-drafts.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Delete draft releases for v0.1.0-beta.1
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          TAG="v0.1.0-beta.1"
+          while read -r id; do
+            [[ -n "$id" ]] || continue
+            echo "Deleting draft release id=${id}"
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/${id}"
+          done < <(
+            gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=50" \
+              --jq ".[] | select(.tag_name==\"${TAG}\" and .draft==true) | .id"
+          )
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,isDraft,tagName \
+            --jq '"\(.tagName) \(.url) draft=\(.isDraft)"'
+          DRAFT=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)
+          test "$DRAFT" = "false"
+          echo "OK: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
