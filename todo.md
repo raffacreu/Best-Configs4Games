@@ -6,7 +6,8 @@
 - [x] `npm run desktop:pack` → AppImage / deb / Arch package
 - [x] Windows probe best-effort + CI Windows installers
 - [x] README + ADR 0010 + methodology files
-- [ ] Tag `v0.1.0-beta.2` + publish desktop GitHub Release assets (after PR green)
+- [x] Tag `v0.1.0-beta.2` pushed; CI Desktop + standalone release workflows running
+- [ ] Confirm GitHub Release assets public after CI (`.rpm` from CI)
 
 ## Next
 
