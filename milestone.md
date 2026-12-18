@@ -1,18 +1,18 @@
-# Milestone — Beta 1.5 (Steam init options)
+# Milestone — Beta 1.6 (ship docs + release)
 
-**Goal:** Universal **Inicialização no Steam** with selectable/copyable useful options (not empty-only clones), verified sources, Proton/native/unknown distinction, empty default.
+**Goal:** Repo completo no GitHub (README claro, PR #1 alinhada, artefato standalone tagueado).
 
 ## In scope
 
-- [x] Catalog: empty (default), PROTON_LOG (temp), MangoHud if probed, verified AppID argv
-- [x] Steam Store platforms → run mode; ProtonDB tier unchanged
-- [x] Concise UI + details on demand; no execute / no invented FPS gain
-- [x] Tests (non-empty options + fallbacks) + docs + capture `steam-inicializacao.png`
-- [x] Same branch + :3001; no new PR
+- [x] README pt-BR: produto, run, features, limites, metodologia
+- [x] PR #1 title/body atualizados ao produto atual
+- [x] `output: "standalone"` + `npm run release:pack` → tarball em `dist/`
+- [x] GitHub Release com tag + artefato + notas
+- [x] AGENTS / milestone / todo / ADRs atuais
 
 ## Definition of done
 
-1. `npm test` includes launch-advice cases (Proton title, native CS2, no AppID, Windows, no MangoHud)
-2. UI shows a useful selectable option for a non-pack Proton title
-3. Default copy field remains empty until the user selects
-4. Media: `steam-inicializacao.png` in Project store
+1. Branch `cursor/best-configs4games-beta-8a25` pushed, árvore limpa
+2. README explica install/run do release
+3. Tag `v0.1.0-beta.1` + Release com `.tar.gz` + `.sha256`
+4. PR #1 descreve Steam init, menus, hold, Ollama opcional

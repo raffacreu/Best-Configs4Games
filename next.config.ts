@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Portable Node server for GitHub Release tarball (APIs need runtime).
+  output: "standalone",
 };
 
 export default nextConfig;

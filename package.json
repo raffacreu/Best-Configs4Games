@@ -1,13 +1,14 @@
 {
   "name": "best-configs4games",
-  "version": "0.1.0",
+  "version": "0.1.0-beta.1",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "node --import tsx --test src/lib/recommend.test.ts src/lib/steam/launch-advice.test.ts"
+    "test": "node --import tsx --test src/lib/recommend.test.ts src/lib/steam/launch-advice.test.ts",
+    "release:pack": "bash scripts/pack-release.sh"
   },
   "dependencies": {
     "next": "^16.5.3",

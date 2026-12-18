@@ -1,11 +1,11 @@
 # todo.md
 
-## Now / beta 1.5
+## Now / beta 1.6
 
-- [x] Selectable Steam launch options (PROTON_LOG, MangoHud, verified argv)
-- [x] Run mode Proton / native / unknown / Windows via Store platforms
-- [x] Concise UI + copy; empty default; docs ADR 0008 amended
-- [x] Tests + capture `steam-inicializacao.png`; push same branch; :3001
+- [x] README completo (pt-BR)
+- [x] Pack standalone + GitHub Release `v0.1.0-beta.1`
+- [x] PR #1 título/corpo alinhados
+- [x] Push branch + metodologia
 
 ## Next
 
@@ -13,6 +13,7 @@
 - [ ] Expand verified argv allowlist (title-cited only)
 - [ ] Optional Steam library discovery
 - [ ] Windows probe depth
+- [ ] Merge PR #1 → main quando CI/review OK
 
 ## Parked
 

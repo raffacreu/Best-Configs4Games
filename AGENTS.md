@@ -35,10 +35,13 @@ npm install
 npm run dev      # http://localhost:3000 (or -p 3001)
 npm test        # recommendation unit tests
 npm run lint
-npm run build
+npm run build         # production (standalone)
+npm run release:pack  # tarball in dist/ for GitHub Release
 ```
 
 Optional: copy `.env.example` → `.env.local` and set `GROQ_API_KEY` for the free remote interpreter.
+
+Release: Next `output: "standalone"` — Node 20+ server (`PORT=3000 node server.js`). Not a static export (APIs need runtime).
 
 ## Agent skills
 
