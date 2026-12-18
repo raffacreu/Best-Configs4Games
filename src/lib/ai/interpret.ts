@@ -293,6 +293,12 @@ async function tryOllamaInterpret(input: {
     settings: parsed.settings,
   });
 
+  // Tiny models sometimes crank every knob to Ultra and collapse the band —
+  // prefer structured when the LLM estimate is unrealistically worse.
+  if (fpsEstimate.max < input.fallback.fpsEstimate.max * 0.55) {
+    return null;
+  }
+
   return {
     ...parsed,
     expectedFpsBand: fpsEstimate.band,
