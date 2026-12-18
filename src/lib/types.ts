@@ -3,11 +3,19 @@ export type PlatformHint = "linux" | "windows" | "unknown";
 export type HardwareProfile = {
   source: "probe" | "demo";
   platform: PlatformHint;
+  /** e.g. CachyOS — never a username/hostname */
+  distro: string | null;
   cpu: string;
   gpu: string;
+  /** e.g. NVIDIA 620.85.02 */
+  driver: string | null;
   vramGb: number | null;
   ramGb: number;
+  /** Current mode, e.g. 1920x1080 */
+  resolution: string | null;
   refreshHz: number;
+  /** True only when vulkaninfo (or equivalent) confirms an instance */
+  vulkan: boolean;
   notes: string[];
 };
 

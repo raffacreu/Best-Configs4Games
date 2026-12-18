@@ -2,6 +2,7 @@
 
 import { useDeferredValue, useEffect, useState, useTransition } from "react";
 import { BrandMark } from "@/components/BrandMark";
+import { steamCapsuleUrl, steamCoverUrl } from "@/lib/covers";
 import {
   favoriteToHit,
   isFavorite,
@@ -16,26 +17,10 @@ import type {
   RecommendationResult,
 } from "@/lib/types";
 
-const MODES: {
-  id: RecommendMode;
-  title: string;
-  blurb: string;
-}[] = [
-  {
-    id: "desempenho",
-    title: "Desempenho",
-    blurb: "Atingir um FPS alvo com settings práticos.",
-  },
-  {
-    id: "maximo-sem-perder",
-    title: "Máximo sem perder",
-    blurb: "Beleza alta segurando 120 / 100 / 60 Hz.",
-  },
-  {
-    id: "maximo-grafico",
-    title: "Máximo gráfico",
-    blurb: "Beleza no teto. FPS é consequência.",
-  },
+const MODES: { id: RecommendMode; title: string; short: string }[] = [
+  { id: "desempenho", title: "Desempenho", short: "FPS alvo" },
+  { id: "maximo-sem-perder", title: "Máximo sem perder", short: "Hz" },
+  { id: "maximo-grafico", title: "Máximo gráfico", short: "Beleza" },
 ];
 
 export function Studio() {
@@ -52,11 +37,12 @@ export function Studio() {
   const [favorites, setFavorites] = useState<FavoriteGame[]>([]);
   const [selected, setSelected] = useState<GameSearchHit | null>(null);
 
-  const [mode, setMode] = useState<RecommendMode>("desempenho");
-  const [targetFps, setTargetFps] = useState(120);
+  const [mode, setMode] = useState<RecommendMode>("maximo-sem-perder");
+  const [targetFps, setTargetFps] = useState(100);
   const [result, setResult] = useState<RecommendationResult | null>(null);
   const [recLoading, setRecLoading] = useState(false);
   const [recError, setRecError] = useState<string | null>(null);
+  const [openWhy, setOpenWhy] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
   useEffect(() => {
@@ -110,7 +96,7 @@ export function Studio() {
       } catch {
         if (!cancelled) {
           setHits([]);
-          setSearchError("Busca indisponível. Tente de novo.");
+          setSearchError("Busca indisponível.");
         }
       } finally {
         if (!cancelled) setSearching(false);
@@ -132,6 +118,7 @@ export function Studio() {
     (async () => {
       setRecLoading(true);
       setRecError(null);
+      setOpenWhy(null);
       try {
         const res = await fetch("/api/recommend", {
           method: "POST",
@@ -172,190 +159,207 @@ export function Studio() {
   }
 
   function onToggleFavorite(game: GameSearchHit | FavoriteGame) {
-    const next = toggleFavorite(game);
-    setFavorites(next);
+    setFavorites(toggleFavorite(game));
   }
 
   const selectedIsFav = selected ? isFavorite(selected.id, favorites) : false;
+  const cover = steamCoverUrl(selected?.steamAppId);
+  const hero = steamCapsuleUrl(selected?.steamAppId);
 
   return (
-    <div className="relative min-h-screen">
-      <div className="mx-auto flex min-h-screen max-w-5xl flex-col px-5 pb-20 pt-10 sm:px-8">
-        {/* Hero — one composition: brand + line + search CTA */}
-        <header className="fade-up relative flex flex-col items-start gap-8 sm:gap-10">
-          <div className="flex items-center gap-4">
+    <div className="relative min-h-screen overflow-x-hidden">
+      {/* Atmosphere from selected cover */}
+      {hero && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-0 h-[52vh] opacity-35"
+          style={{
+            backgroundImage: `linear-gradient(to bottom, transparent 40%, var(--bg)), url(${hero})`,
+            backgroundSize: "cover",
+            backgroundPosition: "center top",
+            filter: "saturate(0.85) contrast(1.05)",
+          }}
+        />
+      )}
+
+      <div className="relative mx-auto flex min-h-screen max-w-6xl flex-col px-4 pb-20 pt-8 sm:px-8">
+        {/* Brand + search — one composition */}
+        <header className="fade-up flex flex-col gap-6">
+          <div className="flex items-center gap-3">
             <div className="needle-sweep text-ink">
-              <BrandMark size={64} />
+              <BrandMark size={48} />
             </div>
-            <div>
-              <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-faint">
-                beta · bancada de fps
-              </p>
-              <h1 className="brand-mark mt-1 font-display text-5xl leading-[0.9] text-ink sm:text-7xl">
-                BEST CONFIGS
-                <span className="text-[var(--accent)]">4</span>
-                GAMES
-              </h1>
-            </div>
+            <h1 className="brand-mark font-display text-4xl leading-none tracking-wide text-ink sm:text-5xl">
+              BEST CONFIGS<span className="text-accent">4</span>GAMES
+            </h1>
           </div>
 
-          <p className="max-w-xl text-lg text-muted sm:text-xl">
-            Digite o jogo. Receba settings que jogadores reconhecem — com fontes
-            públicas e interpretador leve (sem LLM pesada na sua GPU).
-          </p>
-
-          <div className="hero-search fade-up-delay-1 relative w-full max-w-2xl rounded-2xl p-2 sm:p-3">
+          <div className="hero-search relative max-w-xl rounded-2xl p-2 sm:p-3">
             <label className="sr-only" htmlFor="game-search">
               Buscar jogo
             </label>
-            <div className="flex items-center gap-3">
-              <span
-                className="hidden font-mono text-[11px] uppercase tracking-[0.2em] text-[var(--steel)] sm:inline"
-                aria-hidden
-              >
-                search
+            <input
+              id="game-search"
+              type="search"
+              autoComplete="off"
+              placeholder="Path of Exile 2, RDR2…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="w-full bg-transparent px-3 py-3 font-display text-2xl text-ink outline-none placeholder:text-faint"
+            />
+            {searching && (
+              <span className="scan-pulse absolute right-4 top-1/2 -translate-y-1/2 font-mono text-xs text-accent">
+                …
               </span>
-              <input
-                id="game-search"
-                type="search"
-                autoComplete="off"
-                placeholder="Ex.: Path of Exile 2, RDR2, Cyberpunk…"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                className="w-full bg-transparent px-2 py-3 font-display text-2xl text-ink outline-none placeholder:text-faint sm:text-3xl"
-              />
-              {searching && (
-                <span className="scan-pulse shrink-0 font-mono text-xs text-accent">
-                  buscando…
-                </span>
-              )}
-            </div>
-
+            )}
             {(hits.length > 0 || searchError) && (
               <ul
-                className="mt-2 max-h-72 overflow-auto border-t border-line pt-2"
+                className="mt-1 max-h-72 overflow-auto border-t border-line pt-1"
                 role="listbox"
-                aria-label="Resultados da busca"
               >
                 {searchError && (
                   <li className="px-3 py-2 text-sm text-[var(--danger)]">{searchError}</li>
                 )}
-                {hits.map((game) => (
-                  <li key={game.id}>
-                    <button
-                      type="button"
-                      role="option"
-                      aria-selected={selected?.id === game.id}
-                      onClick={() => pickGame(game)}
-                      className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-3 text-left transition hover:bg-[var(--bg-soft)]"
-                    >
-                      <span>
-                        <span className="block font-medium text-ink">{game.name}</span>
-                        <span className="font-mono text-[11px] text-faint">
-                          {game.genre ?? "PC"} · {game.source}
-                          {game.steamAppId ? ` · app ${game.steamAppId}` : ""}
+                {hits.map((game) => {
+                  const thumb = steamCoverUrl(game.steamAppId);
+                  return (
+                    <li key={game.id}>
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={selected?.id === game.id}
+                        onClick={() => pickGame(game)}
+                        className="flex w-full items-center gap-3 px-2 py-2 text-left transition hover:bg-[var(--bg-soft)]"
+                      >
+                        {thumb ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={thumb}
+                            alt=""
+                            width={40}
+                            height={60}
+                            className="h-14 w-9 rounded object-cover"
+                          />
+                        ) : (
+                          <span className="flex h-14 w-9 items-center justify-center rounded bg-[var(--bg-soft)] font-mono text-[10px] text-faint">
+                            ?
+                          </span>
+                        )}
+                        <span>
+                          <span className="block font-medium text-ink">{game.name}</span>
+                          <span className="font-mono text-[10px] uppercase tracking-wider text-faint">
+                            {game.source}
+                          </span>
                         </span>
-                      </span>
-                      {game.demanding && (
-                        <span className="font-mono text-[11px] uppercase tracking-wide text-muted">
-                          {game.demanding}
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                ))}
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
         </header>
 
-        {/* Favorites */}
-        <section className="fade-up fade-up-delay-2 mt-10" aria-label="Favoritos">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="font-display text-2xl tracking-wide text-ink">Favoritos</h2>
-            <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-faint">
-              localStorage
-            </span>
-          </div>
-          {favorites.length === 0 ? (
-            <p className="mt-3 text-sm text-muted">
-              Salve um jogo com a estrela para reabrir depois — fica neste
-              navegador.
+        {/* Favorites as cover strip */}
+        {favorites.length > 0 && (
+          <section className="fade-up fade-up-delay-1 mt-8" aria-label="Favoritos">
+            <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.2em] text-faint">
+              Favoritos
             </p>
-          ) : (
-            <ul className="mt-4 flex flex-wrap gap-2">
-              {favorites.map((fav) => (
-                <li key={fav.id}>
-                  <button
-                    type="button"
-                    onClick={() => pickGame(favoriteToHit(fav))}
-                    className={`rounded-full border px-4 py-2 text-sm transition ${
-                      selected?.id === fav.id
-                        ? "border-accent bg-[var(--accent-dim)] text-ink"
-                        : "border-line text-muted hover:border-[rgba(255,229,102,0.45)] hover:text-ink"
-                    }`}
-                  >
-                    {fav.name}
-                  </button>
-                </li>
-              ))}
+            <ul className="flex gap-3 overflow-x-auto pb-1">
+              {favorites.map((fav) => {
+                const thumb = steamCoverUrl(fav.steamAppId);
+                return (
+                  <li key={fav.id} className="shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => pickGame(favoriteToHit(fav))}
+                      className={`block w-16 overflow-hidden rounded-lg ring-2 transition ${
+                        selected?.id === fav.id
+                          ? "ring-accent"
+                          : "ring-transparent hover:ring-[rgba(255,229,102,0.35)]"
+                      }`}
+                      title={fav.name}
+                    >
+                      {thumb ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={thumb} alt={fav.name} className="h-24 w-16 object-cover" />
+                      ) : (
+                        <span className="flex h-24 w-16 items-center justify-center bg-[var(--bg-soft)] text-[10px] text-muted">
+                          {fav.name.slice(0, 3)}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
-          )}
-        </section>
+          </section>
+        )}
 
-        {/* Hardware strip — not a card grid competing with brand */}
-        <section className="mt-10 border-y border-line py-5" aria-label="Hardware">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-display text-xl tracking-wide">Hardware</h2>
-            {hwLoading ? (
-              <span className="scan-pulse font-mono text-xs text-accent">sondando…</span>
-            ) : (
-              <span className="font-mono text-xs text-faint">
-                {hardware?.source === "probe" ? "sonda real" : "perfil demo"}
-              </span>
-            )}
-          </div>
+        {/* Hardware — compact strip, no card grid */}
+        <section
+          className="fade-up fade-up-delay-1 mt-8 border-y border-line py-4"
+          aria-label="Hardware"
+        >
+          {hwLoading && (
+            <p className="scan-pulse font-mono text-xs text-accent">sondando…</p>
+          )}
           {hwError && (
-            <p className="mt-3 text-sm text-[var(--danger)]" role="alert">
+            <p className="text-sm text-[var(--danger)]" role="alert">
               {hwError}
             </p>
           )}
           {hardware && !hwLoading && (
-            <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">
-              <Spec label="CPU" value={hardware.cpu} />
-              <Spec label="GPU" value={hardware.gpu} />
-              <Spec
+            <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+              <HwChip label="SO" value={hardware.distro ?? hardware.platform} />
+              <HwChip label="GPU" value={hardware.gpu} />
+              <HwChip
                 label="VRAM"
                 value={hardware.vramGb != null ? `${hardware.vramGb} GB` : "—"}
               />
-              <Spec label="RAM" value={`${hardware.ramGb} GB`} />
-              <Spec label="Refresh" value={`${hardware.refreshHz} Hz`} />
-              <Spec label="OS" value={hardware.platform} />
+              <HwChip label="Driver" value={hardware.driver ?? "—"} />
+              <HwChip label="CPU" value={hardware.cpu} />
+              <HwChip
+                label="Display"
+                value={
+                  hardware.resolution
+                    ? `${hardware.resolution} @ ${hardware.refreshHz} Hz`
+                    : `${hardware.refreshHz} Hz`
+                }
+              />
+              <HwChip label="Vulkan" value={hardware.vulkan ? "sim" : "não"} />
+              <HwChip
+                label="Fonte"
+                value={hardware.source === "probe" ? "sonda" : "demo"}
+              />
             </dl>
           )}
         </section>
 
-        {/* Modes + recommendation — interaction surface */}
-        <section className="bench fade-up fade-up-delay-2 mt-8 rounded-2xl p-5 sm:p-7">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h2 className="font-display text-2xl tracking-wide">
-                {selected ? selected.name : "Escolha um jogo"}
-              </h2>
-              <p className="mt-1 text-sm text-muted">
-                {selected
-                  ? "Modo de recomendação + FPS alvo"
-                  : "Busque acima ou reabra um favorito."}
-              </p>
-            </div>
+        {/* Selected game stage */}
+        <section className="fade-up fade-up-delay-2 mt-8 grid gap-8 lg:grid-cols-[200px_minmax(0,1fr)]">
+          <div className="mx-auto w-40 lg:mx-0 lg:w-full">
+            {cover ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={cover}
+                alt={selected?.name ?? ""}
+                className="w-full rounded-xl shadow-[0_24px_60px_rgba(0,0,0,0.45)]"
+              />
+            ) : (
+              <div className="flex aspect-[2/3] items-center justify-center rounded-xl bg-[var(--bg-soft)] font-display text-3xl text-faint">
+                4
+              </div>
+            )}
             {selected && (
               <button
                 type="button"
                 onClick={() => onToggleFavorite(selected)}
-                className={`rounded-full border px-4 py-2 font-mono text-xs uppercase tracking-[0.16em] transition ${
+                className={`mt-3 w-full rounded-full border py-2 font-mono text-[11px] uppercase tracking-[0.16em] ${
                   selectedIsFav
-                    ? "border-accent bg-[var(--accent-dim)] text-accent"
-                    : "border-line text-muted hover:text-ink"
+                    ? "border-accent text-accent"
+                    : "border-line text-muted"
                 }`}
                 aria-pressed={selectedIsFav}
               >
@@ -364,160 +368,137 @@ export function Studio() {
             )}
           </div>
 
-          <div className="mode-rail mt-6 grid gap-2 sm:grid-cols-3" role="group" aria-label="Modos">
-            {MODES.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                aria-pressed={mode === m.id}
-                onClick={() => setMode(m.id)}
-                disabled={!selected}
-                className="rounded-xl border border-line px-4 py-4 text-left transition enabled:hover:border-[rgba(255,229,102,0.4)] disabled:opacity-40"
-              >
-                <span className="block font-display text-lg tracking-wide">{m.title}</span>
-                <span className="mt-1 block text-sm opacity-80">{m.blurb}</span>
-              </button>
-            ))}
-          </div>
+          <div>
+            <h2 className="font-display text-3xl tracking-wide text-ink sm:text-4xl">
+              {selected ? selected.name : "Escolha um jogo"}
+            </h2>
 
-          {mode !== "maximo-grafico" && selected && (
-            <div className="mt-6 flex flex-wrap items-end gap-4">
-              <label className="flex flex-col gap-2 text-sm text-muted">
-                FPS / Hz alvo
-                <input
-                  type="number"
-                  min={30}
-                  max={360}
-                  step={5}
-                  value={targetFps}
-                  onChange={(e) => setTargetFps(Number(e.target.value))}
-                  className="w-32 rounded-xl border border-line bg-[var(--bg)] px-3 py-2 font-mono text-ink outline-none focus:border-accent"
-                />
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {[60, 100, 120, 144, 165, 240].map((fps) => (
+            <div
+              className="mode-rail mt-5 flex flex-wrap gap-2"
+              role="group"
+              aria-label="Modos"
+            >
+              {MODES.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  aria-pressed={mode === m.id}
+                  disabled={!selected}
+                  onClick={() => setMode(m.id)}
+                  className="rounded-full border border-line px-4 py-2 font-display text-lg tracking-wide transition enabled:hover:border-[rgba(255,229,102,0.45)] disabled:opacity-40"
+                >
+                  {m.title}
+                </button>
+              ))}
+            </div>
+
+            {mode !== "maximo-grafico" && selected && (
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-faint">
+                  Alvo Hz/FPS
+                </span>
+                {[60, 100, 120, 144].map((fps) => (
                   <button
                     key={fps}
                     type="button"
                     onClick={() => setTargetFps(fps)}
-                    className={`rounded-lg px-3 py-1.5 font-mono text-xs transition ${
+                    className={`rounded-lg px-3 py-1.5 font-mono text-xs ${
                       targetFps === fps
                         ? "bg-accent text-[var(--accent-ink)]"
-                        : "border border-line text-muted hover:text-ink"
+                        : "border border-line text-muted"
                     }`}
                   >
                     {fps}
                   </button>
                 ))}
               </div>
-            </div>
-          )}
-
-          <div className="mt-8 border-t border-line pt-6">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h3 className="font-display text-xl tracking-wide">Recomendação</h3>
-                {result && (
-                  <p className="mt-1 max-w-2xl text-sm text-muted">{result.summary}</p>
-                )}
-              </div>
-              {result && (
-                <div className="font-mono text-xs text-faint">
-                  {result.interpreter} · tier {result.hardwareTier}
-                  {result.latencyMs != null ? ` · ${result.latencyMs}ms` : ""}
-                </div>
-              )}
-            </div>
-
-            {result?.fpsEstimate && (
-              <div
-                className="mt-4 rounded-xl border border-line bg-[var(--bg-soft)] px-4 py-3"
-                role="status"
-              >
-                <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-faint">
-                  {result.fpsEstimate.label}
-                </p>
-                <p className="mt-1 font-display text-2xl tracking-wide text-accent">
-                  {result.fpsEstimate.band}
-                </p>
-                <p className="mt-1 text-xs text-muted">
-                  Confiança {result.fpsEstimate.confidence} ·{" "}
-                  {result.fpsEstimate.method}. Não é medição de frame time.
-                </p>
-              </div>
             )}
 
             {recLoading && (
-              <p className="scan-pulse mt-6 font-mono text-sm text-accent">
-                interpretando fontes…
+              <p className="scan-pulse mt-8 font-mono text-sm text-accent">
+                interpretando…
               </p>
             )}
             {recError && (
-              <p className="mt-6 text-sm text-[var(--danger)]" role="alert">
+              <p className="mt-8 text-sm text-[var(--danger)]" role="alert">
                 {recError}
               </p>
             )}
+
             {!recLoading && result && (
-              <>
-                <ol className="mt-6 divide-y divide-line">
-                  {result.settings.map((setting) => (
-                    <li
-                      key={setting.name}
-                      className="grid gap-1 py-4 sm:grid-cols-[minmax(0,0.9fr)_minmax(0,0.7fr)_minmax(0,1.4fr)] sm:gap-4"
-                    >
-                      <span className="font-medium text-ink">{setting.name}</span>
-                      <span className="font-mono text-sm text-accent">{setting.value}</span>
-                      <span className="text-sm text-muted">{setting.rationale}</span>
-                    </li>
-                  ))}
-                </ol>
-                <details className="mt-6 text-sm text-muted">
-                  <summary className="cursor-pointer font-mono text-xs uppercase tracking-[0.16em] text-faint">
-                    Fontes ({result.sources.length})
+              <div className="mt-8">
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                  <div>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-faint">
+                      {result.fpsEstimate.label}
+                    </p>
+                    <p className="font-display text-4xl tracking-wide text-accent">
+                      {result.fpsEstimate.band}
+                    </p>
+                    <p className="mt-1 max-w-md text-xs text-muted">
+                      Sem garantia de FPS · {result.interpreter}
+                      {result.latencyMs != null ? ` · ${result.latencyMs}ms` : ""}
+                    </p>
+                  </div>
+                </div>
+
+                <ul className="mt-6 divide-y divide-line">
+                  {result.settings.map((s) => {
+                    const open = openWhy === s.name;
+                    return (
+                      <li key={s.name} className="py-3">
+                        <button
+                          type="button"
+                          className="flex w-full items-baseline justify-between gap-4 text-left"
+                          onClick={() => setOpenWhy(open ? null : s.name)}
+                          aria-expanded={open}
+                        >
+                          <span className="text-sm text-muted">{s.name}</span>
+                          <span className="font-mono text-sm text-accent">{s.value}</span>
+                        </button>
+                        {open && (
+                          <p className="mt-2 text-sm text-muted">{s.rationale}</p>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                <details className="mt-6 text-xs text-faint">
+                  <summary className="cursor-pointer font-mono uppercase tracking-[0.14em]">
+                    Fontes · {result.sources.length}
                   </summary>
-                  <ul className="mt-3 space-y-2">
+                  <ul className="mt-2 space-y-1 text-muted">
                     {result.sources.map((s) => (
                       <li key={s.id}>
-                        <span className="text-ink">{s.title}</span>
+                        {s.title}
                         {s.note ? ` — ${s.note}` : ""}
-                        {s.url ? (
-                          <>
-                            {" "}
-                            <a
-                              href={s.url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-[var(--steel)] underline-offset-2 hover:underline"
-                            >
-                              link
-                            </a>
-                          </>
-                        ) : null}
                       </li>
                     ))}
                   </ul>
                 </details>
-              </>
+              </div>
             )}
           </div>
         </section>
 
-        <footer className="mt-12 border-t border-line pt-6 text-sm text-faint">
-          Best Configs4Games · beta. Busca + favoritos · fontes públicas + cache ·
-          AI leve opcional (GROQ_API_KEY). Sem Ollama/GPU LLM.
+        <footer className="mt-14 border-t border-line pt-5 font-mono text-[10px] uppercase tracking-[0.16em] text-faint">
+          Best Configs4Games · busca + favoritos · Ollama CPU opcional · cache
         </footer>
       </div>
     </div>
   );
 }
 
-function Spec({ label, value }: { label: string; value: string }) {
+function HwChip({ label, value }: { label: string; value: string }) {
   return (
-    <div>
-      <dt className="font-mono text-[10px] uppercase tracking-[0.18em] text-faint">
+    <div className="min-w-0">
+      <dt className="font-mono text-[9px] uppercase tracking-[0.16em] text-faint">
         {label}
       </dt>
-      <dd className="mt-1 text-sm leading-snug text-ink">{value}</dd>
+      <dd className="truncate text-ink" title={value}>
+        {value}
+      </dd>
     </div>
   );
 }

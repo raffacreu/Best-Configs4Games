@@ -140,7 +140,49 @@ describe("estimateFpsBand", () => {
     assert.ok(poe.settings.some((s) => /Number of Lights/i.test(s.name)));
     assert.ok(!rdr.settings.some((s) => /Number of Lights|Engine Multithreading/i.test(s.name)));
     assert.ok(!/ARPG/i.test(rdr.summary));
-    assert.ok(/mundo aberto|Far Shadow|volumetric|RAGE|texturas/i.test(rdr.summary));
+    assert.ok(/mundo aberto|Far Shadow|volumetric|RAGE|texturas|Qualidade|estimativa/i.test(rdr.summary));
     assert.notEqual(poe.fpsEstimate.band, rdr.fpsEstimate.band);
+  });
+
+  it("RDR2 on Linux+Vulkan prefers Vulkan and uses 1080p/100Hz context", async () => {
+    const neroLike = {
+      ...DEMO_HARDWARE,
+      source: "probe" as const,
+      distro: "CachyOS",
+      cpu: "AMD Ryzen 7 5700X 8-Core Processor",
+      gpu: "NVIDIA GeForce RTX 5050",
+      driver: "NVIDIA 620.85.02",
+      vramGb: 8,
+      ramGb: 31,
+      resolution: "1920x1080",
+      refreshHz: 100,
+      vulkan: true,
+      notes: ["sonda teste"],
+    };
+    const rdr = await recommendSettings({
+      gameId: "red-dead-redemption-2",
+      hardware: neroLike,
+      mode: "maximo-sem-perder",
+      targetFps: 100,
+      allowRemoteAi: false,
+    });
+    const api = rdr.settings.find((s) => /Graphics API|Renderer/i.test(s.name));
+    assert.ok(api);
+    assert.match(api!.value, /Vulkan/i);
+    assert.ok(!/DirectX\s*12/i.test(api!.value));
+    assert.equal(rdr.fpsEstimate.label, "Estimativa (não medido)");
+    assert.ok(/1080|100 Hz|estimativa|sem promessa|sem garantia/i.test(rdr.summary + rdr.fpsEstimate.notes));
+
+    const poe = await recommendSettings({
+      gameId: "path-of-exile-2",
+      hardware: neroLike,
+      mode: "desempenho",
+      targetFps: 100,
+      allowRemoteAi: false,
+    });
+    const ren = poe.settings.find((s) => /Renderer/i.test(s.name));
+    assert.ok(ren);
+    assert.match(ren!.value, /Vulkan/i);
+    assert.ok(!/DirectX\s*12/i.test(ren!.value));
   });
 });

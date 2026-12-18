@@ -79,6 +79,15 @@ export function estimateFpsBand(input: {
   else if (vram < 8) center -= 10;
   else if (vram >= 16) center += 8;
 
+  // Resolution from real probe (pixels matter more than marketing tier alone)
+  const res = input.hardware.resolution?.match(/(\d+)x(\d+)/i);
+  if (res) {
+    const pixels = Number(res[1]) * Number(res[2]);
+    if (pixels <= 1920 * 1080) center += 10;
+    else if (pixels <= 2560 * 1440) center -= 8;
+    else center -= 22;
+  }
+
   if (input.hardware.refreshHz >= 144 && input.mode !== "maximo-grafico") {
     center = Math.min(center, input.hardware.refreshHz + 15);
   }
@@ -92,21 +101,29 @@ export function estimateFpsBand(input: {
   let max = center + spread;
 
   if (input.mode === "desempenho" && input.targetFps > 0) {
-    // Pull band toward the user target without pretending we hit it exactly
+    // Soft pull toward target — never a promise
     const pull = input.targetFps;
-    min = Math.round((min + Math.max(pull - 20, 30)) / 2);
-    max = Math.round((max + pull + 15) / 2);
+    min = Math.round((min + Math.max(pull - 25, 28)) / 2);
+    max = Math.round((max + pull + 10) / 2);
   }
   if (input.mode === "maximo-sem-perder" && input.targetFps > 0) {
-    max = Math.min(max, input.targetFps + 12);
-    min = Math.min(min, input.targetFps - 8);
-    min = Math.max(20, min);
+    // Cap narrative around refresh without promising a hold
+    max = Math.min(max, input.targetFps + 10);
+    min = Math.min(min, Math.max(20, input.targetFps - 18));
   }
 
   if (max < min + 8) max = min + 8;
 
   const confidence: FpsEstimate["confidence"] =
     input.pack.fpsHints?.[input.mode]?.[tier] != null ? "medium" : "low";
+
+  const ctx = [
+    input.hardware.resolution ?? null,
+    `${input.hardware.refreshHz} Hz`,
+    input.hardware.vulkan ? "Vulkan ok" : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return {
     min,
@@ -115,7 +132,6 @@ export function estimateFpsBand(input: {
     label: "Estimativa (não medido)",
     method: "heuristic-settings-v1",
     confidence,
-    notes:
-      "Heurística a partir do tier de hardware, demanda do jogo, custos dos settings recomendados e upscaler — não é benchmark nem captura de frame time.",
+    notes: `Heurística (tier + settings + resolução/Hz${ctx ? `: ${ctx}` : ""}) — não é benchmark nem garantia de FPS.`,
   };
 }

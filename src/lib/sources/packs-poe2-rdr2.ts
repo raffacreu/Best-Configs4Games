@@ -50,12 +50,12 @@ export const POE2_RDR2_PACKS: GameKnowledgePack[] = [
           {
             name: "Renderer",
             byTier: {
-              entry: "Vulkan / DirectX 12",
-              mid: "Vulkan / DirectX 12",
-              high: "Vulkan / DirectX 12",
-              ultra: "Vulkan / DirectX 12",
+              entry: "Vulkan (Linux)",
+              mid: "Vulkan (Linux)",
+              high: "Vulkan (Linux)",
+              ultra: "Vulkan (Linux)",
             },
-            why: "APIs modernas são o consenso comunitário para estabilidade em PoE2.",
+            why: "No Linux/CachyOS com Vulkan disponível, prefira Vulkan — não sugerimos DX12 genérico.",
             cost: "low",
           },
           {
@@ -118,12 +118,12 @@ export const POE2_RDR2_PACKS: GameKnowledgePack[] = [
           {
             name: "Renderer",
             byTier: {
-              entry: "Vulkan / DirectX 12",
-              mid: "Vulkan / DirectX 12",
-              high: "Vulkan / DirectX 12",
-              ultra: "Vulkan / DirectX 12",
+              entry: "Vulkan (Linux)",
+              mid: "Vulkan (Linux)",
+              high: "Vulkan (Linux)",
+              ultra: "Vulkan (Linux)",
             },
-            why: "Mesma base de API moderna.",
+            why: "Mantenha Vulkan no Linux quando o launcher expuser a opção.",
             cost: "low",
           },
           {
@@ -186,12 +186,12 @@ export const POE2_RDR2_PACKS: GameKnowledgePack[] = [
           {
             name: "Renderer",
             byTier: {
-              entry: "Vulkan / DirectX 12",
-              mid: "Vulkan / DirectX 12",
-              high: "Vulkan / DirectX 12",
-              ultra: "Vulkan / DirectX 12",
+              entry: "Vulkan (Linux)",
+              mid: "Vulkan (Linux)",
+              high: "Vulkan (Linux)",
+              ultra: "Vulkan (Linux)",
             },
-            why: "API moderna no teto visual.",
+            why: "Vulkan no teto visual em Linux.",
             cost: "low",
           },
           {
@@ -278,6 +278,7 @@ export const POE2_RDR2_PACKS: GameKnowledgePack[] = [
     genre: "Mundo aberto / ação",
     engine: "RAGE",
     settingKeys: [
+      "Graphics API",
       "Quality preset",
       "Textures",
       "Shadows",
@@ -316,6 +317,18 @@ export const POE2_RDR2_PACKS: GameKnowledgePack[] = [
         summaryHint:
           "Mundo aberto estável: corte far shadows / volumetrics / MSAA; FSR Quality; texturas conforme VRAM.",
         settings: [
+
+          {
+            name: "Graphics API",
+            byTier: {
+              entry: "Vulkan (Linux)",
+              mid: "Vulkan (Linux)",
+              high: "Vulkan (Linux)",
+              ultra: "Vulkan (Linux)",
+            },
+            why: "RDR2 no Linux (Proton/native paths): prefira Vulkan quando suportado; não inventamos DX12 como default aqui.",
+            cost: "low",
+          },
           {
             name: "Quality preset",
             byTier: { entry: "Médio", mid: "Médio / Favor Performance", high: "Alto", ultra: "Alto" },
@@ -374,6 +387,18 @@ export const POE2_RDR2_PACKS: GameKnowledgePack[] = [
       "maximo-sem-perder": {
         summaryHint: "Beleza alta sob o Hz alvo; far shadows e MSAA sob controle.",
         settings: [
+
+          {
+            name: "Graphics API",
+            byTier: {
+              entry: "Vulkan (Linux)",
+              mid: "Vulkan (Linux)",
+              high: "Vulkan (Linux)",
+              ultra: "Vulkan (Linux)",
+            },
+            why: "RDR2 no Linux (Proton/native paths): prefira Vulkan quando suportado; não inventamos DX12 como default aqui.",
+            cost: "low",
+          },
           {
             name: "Quality preset",
             byTier: { entry: "Alto", mid: "Alto / Favor Quality", high: "Ultra", ultra: "Ultra" },
@@ -432,6 +457,18 @@ export const POE2_RDR2_PACKS: GameKnowledgePack[] = [
       "maximo-grafico": {
         summaryHint: "Teto RAGE — screenshot mode; FPS é consequência.",
         settings: [
+
+          {
+            name: "Graphics API",
+            byTier: {
+              entry: "Vulkan (Linux)",
+              mid: "Vulkan (Linux)",
+              high: "Vulkan (Linux)",
+              ultra: "Vulkan (Linux)",
+            },
+            why: "RDR2 no Linux (Proton/native paths): prefira Vulkan quando suportado; não inventamos DX12 como default aqui.",
+            cost: "low",
+          },
           {
             name: "Quality preset",
             byTier: { entry: "Ultra", mid: "Ultra", high: "Ultra", ultra: "Ultra" },

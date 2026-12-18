@@ -1,23 +1,21 @@
 # todo.md
 
-## Now / beta 1.2
+## Now / beta 1.3
 
-- [x] Optional Ollama interpreter (CPU-first, native install on Nero)
-- [x] Honest FPS estimate band in recommend + UI
-- [x] Knowledge packs + catalog: Path of Exile 2, Red Dead Redemption 2
-- [x] ADR 0005 + methodology refresh
-- [x] Bench CPU vs ~1GB GPU offload; document in internal report
+- [x] Visual rebuild: covers, brand, less cards, why-on-demand
+- [x] Automated local context (distro/driver/res/Hz/Vulkan) without neofetch paste
+- [x] Vulkan preference for PoE2/RDR2 on Linux when supported
+- [x] FPS estimate uses resolution/Hz; no FPS promise
+- [x] ADR 0006 + tests; push; :3001 retestable; media visual-rdr2/poe2
 
 ## Next
 
-- [ ] Apply recommended settings to game config files (Linux paths first)
-- [ ] Expand deep knowledge packs (more titles + fresher citations)
-- [ ] Revisit Steam library discovery as optional secondary
-- [ ] Windows game discovery (Steam + Xbox PC)
-- [ ] Optional Tauri/Electron shell if packaging friction stays low
+- [ ] Apply settings to game config files (Linux paths first)
+- [ ] Expand knowledge packs
+- [ ] Optional Steam library discovery
+- [ ] Windows probe depth
 
 ## Parked
 
-- Paid cloud sync for favorites
-- GPU vendor SDK hooks (NVAPI / ADL)
-- Required GPU LLM / heavy Ollama as default (rejected — VRAM for the game)
+- Required GPU LLM
+- Promising FPS numbers as measurements

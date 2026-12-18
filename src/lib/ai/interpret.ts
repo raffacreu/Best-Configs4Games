@@ -5,7 +5,7 @@ import {
   ollamaConfigSummary,
   ollamaIsReachable,
 } from "./ollama";
-import { hardwareTier } from "../hardware";
+import { hardwareTier, preferredGraphicsApi } from "../hardware";
 import type {
   HardwareProfile,
   RecommendMode,
@@ -47,8 +47,9 @@ function buildPrompt(input: {
 Jogo: ${input.pack.name}
 Modo: ${modeLabel}
 FPS alvo: ${input.mode === "maximo-grafico" ? "ignorar" : input.targetFps}
-GPU: ${input.hardware.gpu} | VRAM: ${input.hardware.vramGb ?? "?"} GB | tier: ${input.tier}
-Se VRAM < 8: baixe texturas Ultra e efeitos extremos em desempenho.
+SO: ${input.hardware.distro ?? input.hardware.platform} | GPU: ${input.hardware.gpu} | Driver: ${input.hardware.driver ?? "?"} | VRAM: ${input.hardware.vramGb ?? "?"} GB
+Display: ${input.hardware.resolution ?? "?"} @ ${input.hardware.refreshHz} Hz | Vulkan: ${input.hardware.vulkan ? "sim" : "não"} | tier: ${input.tier}
+No Linux com Vulkan=sim, prefira Vulkan (não sugira DX12). Se VRAM < 8: baixe texturas Ultra / efeitos extremos em desempenho. Não prometa FPS.
 
 baseline_json=${JSON.stringify({ summary: input.pack.modes[input.mode].summaryHint, settings: baseline })}`,
   };
@@ -162,22 +163,33 @@ export function interpretStructured(input: {
   const vram = input.hardware.vramGb ?? 4;
   const lowVram = vram < 8;
 
+  const apiPref = preferredGraphicsApi(input.hardware);
+
   const settings: SettingRecommendation[] = guidance.settings.map((row) => {
     let value = row.byTier[tier];
+    let why = row.why;
+
+    if (
+      apiPref &&
+      /renderer|graphics api|api gr[aá]fica/i.test(row.name)
+    ) {
+      value = apiPref.value;
+      why = apiPref.rationale;
+    }
 
     if (lowVram && /texture|textura/i.test(row.name) && tier !== "entry") {
       value = row.byTier.mid;
     }
     if (
       input.mode === "maximo-sem-perder" &&
-      input.targetFps >= 120 &&
+      input.targetFps >= 100 &&
       row.cost === "extreme" &&
       /ray tracing|path tracing|far shadow|volumetric/i.test(row.name) &&
       tier !== "ultra"
     ) {
       value = /desligado|baixo|low|médio|medium/i.test(row.byTier.entry)
         ? row.byTier.entry
-        : "Desligado / Baixo";
+        : "Baixo / Médio";
     }
     if (
       input.mode === "desempenho" &&
@@ -188,6 +200,16 @@ export function interpretStructured(input: {
       value = tier === "ultra" ? row.byTier.mid : row.byTier.entry;
     }
 
+    // 1080p quality focus: allow textures a step up when VRAM >= 8
+    if (
+      input.mode === "maximo-sem-perder" &&
+      /texture|textura/i.test(row.name) &&
+      (input.hardware.vramGb ?? 0) >= 8 &&
+      /1080|1920x1080/i.test(input.hardware.resolution ?? "")
+    ) {
+      value = row.byTier.high;
+    }
+
     const vramNote =
       lowVram && /texture|textura|FSR|DLSS/i.test(row.name)
         ? " GPU <8 GB VRAM: priorizamos opções que não estouram memória."
@@ -196,7 +218,7 @@ export function interpretStructured(input: {
     return {
       name: row.name,
       value,
-      rationale: `${row.why}${vramNote}`,
+      rationale: `${why}${vramNote}`,
     };
   });
 
@@ -208,12 +230,20 @@ export function interpretStructured(input: {
     settings,
   });
 
+  const ctxBits = [
+    input.hardware.distro,
+    input.hardware.resolution,
+    `${input.hardware.refreshHz} Hz`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   const summary =
     input.mode === "desempenho"
-      ? `${guidance.summaryHint} Alvo ~${input.targetFps} FPS no tier ${tier} (${input.hardware.gpu}).`
+      ? `${guidance.summaryHint} Contexto ${ctxBits || tier}; alvo ~${input.targetFps} (estimativa, sem garantia).`
       : input.mode === "maximo-sem-perder"
-        ? `${guidance.summaryHint} Segurar ~${input.targetFps} Hz com o melhor visual possível.`
-        : `${guidance.summaryHint} FPS não é restrição neste modo.`;
+        ? `${guidance.summaryHint} Qualidade sob ~${input.targetFps} Hz (${ctxBits || input.hardware.gpu}) — estimativa, sem promessa de FPS.`
+        : `${guidance.summaryHint} Beleza no teto; FPS é consequência (sem garantia).`;
 
   return {
     settings,

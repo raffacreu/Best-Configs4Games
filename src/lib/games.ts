@@ -100,6 +100,7 @@ export const GAME_CATALOG: GameCatalogEntry[] = [
     engine: "RAGE",
     demanding: "extreme",
     settingKeys: [
+      "Graphics API",
       "Quality preset",
       "Textures",
       "Shadows",

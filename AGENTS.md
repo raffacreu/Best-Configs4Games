@@ -19,7 +19,9 @@ Primary user: CachyOS / Linux gamer. Windows support is designed for later (see 
 - Hybrid recommend: `src/lib/sources/*` + `src/lib/ai/interpret.ts` + `src/lib/recommend.ts`
 - FPS estimate: `src/lib/ai/fps-estimate.ts` (heuristic, labeled “não medido”)
 - Search: `src/lib/search.ts` → `/api/games/search`
-- Hardware probe: Linux best-effort + demo fallback (`src/lib/hardware.ts`)
+- Hardware probe: distro, driver, GPU/VRAM, CPU, resolution, Hz, Vulkan (`src/lib/hardware.ts`) — no neofetch paste / no PII
+- Covers: Steam CDN via `src/lib/covers.ts`
+- Linux + Vulkan: prefer Vulkan for PoE2/RDR2 when probe confirms it (never invent DX12 on Linux)
 - Optional local AI: Ollama CPU-first (`BCG_USE_OLLAMA`, `OLLAMA_MODEL`, `OLLAMA_NUM_GPU=0`)
 - Optional free remote AI: `GROQ_API_KEY` (Groq); graceful offline fallback
 - Showcase packs: Cyberpunk, **Path of Exile 2**, **Red Dead Redemption 2**, plus Elden Ring / CS2 / BG3
