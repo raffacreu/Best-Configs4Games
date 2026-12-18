@@ -120,4 +120,27 @@ describe("estimateFpsBand", () => {
     assert.ok(est.min >= 20);
     assert.ok(est.max > est.min);
   });
+
+  it("RDR2 and PoE2 keep distinct setting names and FPS bands", async () => {
+    const poe = await recommendSettings({
+      gameId: "path-of-exile-2",
+      hardware: DEMO_HARDWARE,
+      mode: "desempenho",
+      targetFps: 100,
+      allowRemoteAi: false,
+    });
+    const rdr = await recommendSettings({
+      gameId: "red-dead-redemption-2",
+      hardware: DEMO_HARDWARE,
+      mode: "desempenho",
+      targetFps: 100,
+      allowRemoteAi: false,
+    });
+    assert.ok(rdr.settings.some((s) => /Far Shadow/i.test(s.name)));
+    assert.ok(poe.settings.some((s) => /Number of Lights/i.test(s.name)));
+    assert.ok(!rdr.settings.some((s) => /Number of Lights|Engine Multithreading/i.test(s.name)));
+    assert.ok(!/ARPG/i.test(rdr.summary));
+    assert.ok(/mundo aberto|Far Shadow|volumetric|RAGE|texturas/i.test(rdr.summary));
+    assert.notEqual(poe.fpsEstimate.band, rdr.fpsEstimate.band);
+  });
 });

@@ -77,22 +77,63 @@ function llmQualityOk(
   return bad.length === 0;
 }
 
+/** Map LLM values onto pack baseline names — blocks cross-game copy (e.g. PoE2 ARPG on RDR2). */
+function alignSettingsToPack(
+  llmSettings: SettingRecommendation[],
+  fallback: InterpretedSettings,
+): { settings: SettingRecommendation[]; matched: number } {
+  const byName = new Map(
+    llmSettings.map((s) => [s.name.trim().toLowerCase(), s] as const),
+  );
+  let matched = 0;
+  const settings = fallback.settings.map((base) => {
+    const hit = byName.get(base.name.trim().toLowerCase());
+    if (
+      hit &&
+      hit.value?.trim() &&
+      !/^(\.\.\.|…)$/.test(hit.value.trim())
+    ) {
+      matched += 1;
+      return {
+        name: base.name,
+        value: hit.value.trim(),
+        rationale: hit.rationale?.trim() || base.rationale,
+      };
+    }
+    return base;
+  });
+  return { settings, matched };
+}
+
 function parseLlmSettings(
   raw: string,
   fallback: InterpretedSettings,
   interpreter: InterpretedSettings["interpreter"],
   latencyMs?: number,
+  gameName?: string,
 ): InterpretedSettings | null {
   try {
     const parsed = JSON.parse(raw) as RemoteJson;
     if (!parsed.settings?.length) return null;
-    const settings = parsed.settings.map((s) => ({
+    const rawSettings = parsed.settings.map((s) => ({
       name: String(s.name),
       value: String(s.value),
       rationale: String(s.rationale ?? ""),
     }));
-    const summary = parsed.summary?.trim() || fallback.summary;
-    if (!llmQualityOk(settings, summary, fallback.settings.length)) return null;
+    if (!llmQualityOk(rawSettings, parsed.summary?.trim() || "x", fallback.settings.length)) {
+      return null;
+    }
+
+    const { settings, matched } = alignSettingsToPack(rawSettings, fallback);
+    // Require real overlap with this pack's knobs — otherwise treat as wrong-game hallucination.
+    if (matched < Math.min(3, fallback.settings.length)) return null;
+
+    let summary = parsed.summary?.trim() || fallback.summary;
+    // Tiny models sometimes paste another title's blurb; keep pack summary if game name absent.
+    if (gameName && !summary.toLowerCase().includes(gameName.toLowerCase().slice(0, 12))) {
+      summary = fallback.summary;
+    }
+
     return {
       settings,
       summary,
@@ -209,10 +250,11 @@ async function tryOllamaInterpret(input: {
     input.fallback,
     "ollama-local",
     result.totalMs,
+    input.pack.name,
   );
   if (!parsed) return null;
 
-  // Recompute FPS estimate from the LLM-chosen settings (honest band)
+  // Recompute FPS estimate from pack-aligned settings (honest band)
   const fpsEstimate = estimateFpsBand({
     pack: input.pack,
     hardware: input.hardware,
@@ -269,7 +311,13 @@ async function tryGroqInterpret(input: {
     };
     const raw = data.choices?.[0]?.message?.content;
     if (!raw) return null;
-    const parsed = parseLlmSettings(raw, input.fallback, "remote-free", Date.now() - started);
+    const parsed = parseLlmSettings(
+      raw,
+      input.fallback,
+      "remote-free",
+      Date.now() - started,
+      input.pack.name,
+    );
     if (!parsed) return null;
     const fpsEstimate = estimateFpsBand({
       pack: input.pack,
