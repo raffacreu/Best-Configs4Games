@@ -471,6 +471,17 @@ export function Studio() {
                     <p className="font-display text-4xl tracking-wide text-accent">
                       {result.fpsEstimate.band}
                     </p>
+                    {result.fpsEstimate.withLimiterBand && (
+                      <p className="mt-1 text-sm text-ink">
+                        <span className="font-mono text-xs uppercase tracking-[0.14em] text-muted">
+                          Com {result.fpsEstimate.limiterLabel} ·{" "}
+                        </span>
+                        {result.fpsEstimate.withLimiterBand}
+                      </p>
+                    )}
+                    <p className="mt-1 max-w-xl text-sm text-muted">
+                      {result.fpsEstimate.bandNote}
+                    </p>
                     <p className="mt-1 max-w-lg text-sm text-muted">
                       {result.summary}
                     </p>
@@ -517,8 +528,12 @@ export function Studio() {
                       <ul className="mt-1 divide-y divide-line">
                         {group.items.map((s) => {
                           const open = openWhy === s.name;
+                          const inactive = Boolean(s.inactive);
                           return (
-                            <li key={s.name} className="py-2.5">
+                            <li
+                              key={s.name}
+                              className={`py-2.5 ${inactive ? "opacity-55" : ""}`}
+                            >
                               <button
                                 type="button"
                                 className="flex w-full items-baseline justify-between gap-4 text-left"
@@ -529,17 +544,33 @@ export function Studio() {
                               >
                                 <span className="text-sm text-ink">
                                   {s.name}
+                                  {inactive ? (
+                                    <span className="ml-2 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+                                      inativo
+                                    </span>
+                                  ) : null}
                                 </span>
-                                <span className="font-mono text-sm text-accent">
+                                <span
+                                  className={`font-mono text-sm ${
+                                    inactive
+                                      ? "text-muted line-through"
+                                      : "text-accent"
+                                  }`}
+                                >
                                   {s.value}
                                 </span>
                               </button>
-                              {open && (
+                              {(open || inactive) && (
                                 <p className="mt-2 text-sm text-muted">
-                                  {s.rationale}
-                                  {s.conditionNote
+                                  {inactive && s.inactiveReason
+                                    ? s.inactiveReason
+                                    : s.rationale}
+                                  {s.conditionNote && !inactive
                                     ? ` · ${s.conditionNote}`
                                     : ""}
+                                  {open && inactive ? (
+                                    <span className="block mt-1">{s.rationale}</span>
+                                  ) : null}
                                 </p>
                               )}
                             </li>

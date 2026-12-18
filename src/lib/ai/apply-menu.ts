@@ -43,15 +43,20 @@ export function applyMenuPostProcess(input: {
       // Keep On / On+Boost from tier; ensure we never label as Frame Gen
       if (/frame\s*gen/i.test(value)) value = "On";
     }
-    if (
-      input.targetFps > 0 &&
-      /^(Foreground FPS Cap|Target Framerate)$/i.test(s.name)
-    ) {
+    if (input.targetFps > 0 && /^Foreground FPS Cap$/i.test(s.name)) {
       const allowed = row?.validValues ?? [];
       const asStr = String(input.targetFps);
       if (!allowed.length || allowed.includes(asStr) || allowed.includes("Off")) {
         value = asStr;
-        rationale = `${s.rationale} Alinhado à meta de ${input.targetFps} FPS (não é medição).`;
+        rationale = `Teto recomendado = meta de ${input.targetFps} FPS. Não é a estimativa de potencial: o jogo corta picos acima deste valor; o piso da heurística pode continuar abaixo da meta.`;
+      }
+    }
+    if (input.targetFps > 0 && /^Target Framerate$/i.test(s.name)) {
+      const allowed = row?.validValues ?? [];
+      const asStr = String(input.targetFps);
+      if (!allowed.length || allowed.includes(asStr)) {
+        value = asStr;
+        rationale = `Alvo usado só por Dynamic Resolution / Dynamic Culling. Alinhado à meta de ${input.targetFps} FPS.`;
       }
     }
 
@@ -77,6 +82,8 @@ export function applyMenuPostProcess(input: {
       section: row?.section ?? s.section,
       available: true as boolean | undefined,
       conditionNote,
+      inactive: false as boolean | undefined,
+      inactiveReason: undefined as string | undefined,
     };
   });
 
@@ -98,6 +105,30 @@ export function applyMenuPostProcess(input: {
       return s;
     })
     .filter((s) => s.available !== false);
+
+  // Third pass: mark inert menu rows (still listed, clearly inactive)
+  const dynRes = settings.find((s) => /^Dynamic Resolution$/i.test(s.name));
+  const dynCull = settings.find((s) => /^Dynamic Culling$/i.test(s.name));
+  const dynResOff = !dynRes || /^off$/i.test(dynRes.value);
+  const dynCullOff = !dynCull || /^off$/i.test(dynCull.value);
+
+  settings = settings.map((s) => {
+    if (
+      /^Target Framerate$/i.test(s.name) &&
+      dynResOff &&
+      dynCullOff
+    ) {
+      return {
+        ...s,
+        inactive: true,
+        inactiveReason:
+          "Inativo enquanto Dynamic Resolution e Dynamic Culling estiverem Off — não altera o FPS sozinho.",
+        conditionNote:
+          "Inativo (DR + Culling Off). Ligue um deles para este alvo passar a agir.",
+      };
+    }
+    return s;
+  });
 
   // Exclusive: if DLSS upscaler, force MSAA Off already filtered via requires;
   // ensure TAA not listed when DLSS (handled by hideWhenSetting).

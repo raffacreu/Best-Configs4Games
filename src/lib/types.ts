@@ -71,6 +71,12 @@ export type SettingRecommendation = {
   available?: boolean;
   /** Short note when a conditional alternative was chosen. */
   conditionNote?: string;
+  /**
+   * Present in the menu but currently inert given sibling settings
+   * (e.g. Target Framerate with Dynamic Resolution + Culling Off).
+   */
+  inactive?: boolean;
+  inactiveReason?: string;
 };
 
 export type RecommendationSource = {
@@ -86,8 +92,11 @@ export type TargetHoldStatus = "holds" | "below" | "uncertain";
 
 /** Honest FPS band — estimate only, never a measurement. */
 export type FpsEstimate = {
+  /** Uncapped potential floor (ignores Foreground FPS Cap). */
   min: number;
+  /** Uncapped potential ceiling (ignores Foreground FPS Cap). */
   max: number;
+  /** Primary band = potencial sem limitador. */
   band: string;
   label: string;
   method: "heuristic-settings-v1";
@@ -98,6 +107,16 @@ export type FpsEstimate = {
   vsTargetLabel: string;
   /** Settings to lower first if still short of the FPS meta */
   cutFirst: string[];
+  /**
+   * Recommended Foreground FPS Cap (numeric), if any.
+   * Cap clips the ceiling only — it does not raise the floor or erase uncertainty.
+   */
+  limiterFps: number | null;
+  limiterLabel: string;
+  /** Band after applying the recommended limiter (min unchanged, max ≤ cap). */
+  withLimiterBand: string | null;
+  /** One-line explanation of potencial vs com limitador. */
+  bandNote: string;
 };
 
 export type RecommendationResult = {

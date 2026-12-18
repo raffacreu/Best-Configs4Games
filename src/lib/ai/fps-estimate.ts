@@ -152,9 +152,21 @@ export function estimateCenterFps(input: {
   return rawCenter(input);
 }
 
+function readForegroundCap(
+  settings: SettingRecommendation[],
+): number | null {
+  const row = settings.find((s) => /^Foreground FPS Cap$/i.test(s.name));
+  if (!row) return null;
+  if (/^off$/i.test(row.value.trim())) return null;
+  const n = Number(row.value);
+  return Number.isFinite(n) && n >= 30 ? Math.round(n) : null;
+}
+
 /**
  * Honest FPS band estimate from recommended settings + hardware.
- * Never promises a hold; vsTarget compares band to meta de FPS (not Hz).
+ * Primary band = potencial sem Foreground FPS Cap.
+ * withLimiterBand = mesma incerteza no piso, teto cortado pelo cap recomendado.
+ * Never promises a hold; vsTarget compares potencial to meta de FPS (not Hz).
  */
 export function estimateFpsBand(input: {
   pack: GameKnowledgePack;
@@ -174,23 +186,31 @@ export function estimateFpsBand(input: {
   let max = center + spread;
   if (max < min + 8) max = min + 8;
 
+  const limiterFps = readForegroundCap(input.settings);
+  const limitedMax =
+    limiterFps != null ? Math.min(max, limiterFps) : max;
+  const limitedMin = min; // cap never raises the floor
+  const withLimiterBand =
+    limiterFps != null ? `${limitedMin}–${limitedMax} FPS` : null;
+
   const target =
     input.mode === "maximo-grafico" || !input.targetFps
       ? null
       : input.targetFps;
 
+  // vsTarget uses potencial (uncapped) — cap does not mask uncertainty
   let vsTarget: TargetHoldStatus | null = null;
   let vsTargetLabel = "";
   if (target != null) {
     if (min >= target) {
       vsTarget = "holds";
-      vsTargetLabel = `Estimativa no piso ≥ meta de ${target} FPS (não é medição)`;
+      vsTargetLabel = `Potencial no piso ≥ meta de ${target} FPS (não é medição)`;
     } else if (max >= target && min < target) {
       vsTarget = "uncertain";
-      vsTargetLabel = `Incerto frente à meta de ${target} FPS — a faixa cruza a meta`;
+      vsTargetLabel = `Incerto frente à meta de ${target} FPS — o potencial cruza a meta`;
     } else {
       vsTarget = "below";
-      vsTargetLabel = `Abaixo da meta de ${target} FPS (estimativa máx. ${max})`;
+      vsTargetLabel = `Abaixo da meta de ${target} FPS (potencial máx. ${max})`;
     }
   }
 
@@ -205,17 +225,28 @@ export function estimateFpsBand(input: {
     .filter(Boolean)
     .join(" · ");
 
+  let bandNote = `Potencial sem limitador: ${min}–${max} FPS.`;
+  let limiterLabel = "";
+  if (limiterFps != null) {
+    limiterLabel = `Foreground FPS Cap ${limiterFps}`;
+    bandNote = `Potencial sem limitador ${min}–${max} FPS; com ${limiterLabel} a saída fica ≤${limiterFps} (${limitedMin}–${limitedMax}) — o cap não sobe o piso nem remove a incerteza.`;
+  }
+
   return {
     min,
     max,
     band: `${min}–${max} FPS`,
-    label: "Estimativa (não medido)",
+    label: "Potencial sem limitador (não medido)",
     method: "heuristic-settings-v1",
     confidence,
-    notes: `Heurística (settings + ${ctx}). Meta é em FPS; Hz do monitor é só contexto de display — sem garantia.`,
+    notes: `Heurística (settings + ${ctx}). Meta é em FPS; Hz do monitor é só contexto de display — sem garantia. ${bandNote}`,
     targetFps: target,
     vsTarget,
     vsTargetLabel,
     cutFirst: input.cutFirst ?? [],
+    limiterFps,
+    limiterLabel,
+    withLimiterBand,
+    bandNote,
   };
 }

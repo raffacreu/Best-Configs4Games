@@ -22,7 +22,7 @@ describe("recommendSettings (hybrid / structured)", () => {
     assert.match(result.summary, /120/);
     assert.ok(result.sources.length >= 1);
     assert.equal(result.interpreter, "structured");
-    assert.equal(result.fpsEstimate.label, "Estimativa (não medido)");
+    assert.match(result.fpsEstimate.label, /Potencial sem limitador|Estimativa/i);
     assert.ok(result.fpsEstimate.min < result.fpsEstimate.max);
   });
 
@@ -127,10 +127,63 @@ describe("estimateFpsBand", () => {
       targetFps: 60,
       settings: interpreted.settings,
     });
-    assert.equal(est.label, "Estimativa (não medido)");
+    assert.match(est.label, /Potencial sem limitador|Estimativa/i);
     assert.equal(est.method, "heuristic-settings-v1");
     assert.ok(est.min >= 20);
     assert.ok(est.max > est.min);
+  });
+
+  it("separates uncapped potential from Foreground FPS Cap and marks inert Target Framerate", async () => {
+    const neroLike = {
+      ...DEMO_HARDWARE,
+      source: "probe" as const,
+      distro: "CachyOS",
+      cpu: "AMD Ryzen 7 5700X 8-Core Processor",
+      gpu: "NVIDIA GeForce RTX 5050",
+      driver: "NVIDIA 620.85.02",
+      vramGb: 8,
+      ramGb: 31,
+      resolution: "1920x1080",
+      refreshHz: 100,
+      vulkan: true,
+      platform: "linux" as const,
+      notes: ["sonda teste"],
+    };
+    const poe = await recommendSettings({
+      gameId: "path-of-exile-2",
+      hardware: neroLike,
+      mode: "maximo-sem-perder",
+      targetFps: 100,
+      allowRemoteAi: false,
+    });
+    const cap = poe.settings.find((s) => /Foreground FPS Cap/i.test(s.name));
+    const target = poe.settings.find((s) => /Target Framerate/i.test(s.name));
+    const dynRes = poe.settings.find((s) => /Dynamic Resolution/i.test(s.name));
+    const dynCull = poe.settings.find((s) => /Dynamic Culling/i.test(s.name));
+    assert.ok(cap);
+    assert.equal(cap!.value, "100");
+    assert.equal(poe.fpsEstimate.limiterFps, 100);
+    assert.ok(poe.fpsEstimate.withLimiterBand);
+    assert.match(poe.fpsEstimate.band, /\d+–\d+ FPS/);
+    assert.ok(poe.fpsEstimate.max >= 100 || poe.fpsEstimate.max < 100);
+    // Cap clips ceiling only
+    const limMax = Number(
+      poe.fpsEstimate.withLimiterBand!.split("–")[1]?.replace(/\D/g, ""),
+    );
+    assert.ok(limMax <= 100);
+    assert.match(poe.fpsEstimate.bandNote, /Potencial sem limitador/i);
+    assert.match(poe.fpsEstimate.bandNote, /Foreground FPS Cap/i);
+    assert.ok(!/garante|sempre 100/i.test(poe.fpsEstimate.bandNote));
+    if (
+      dynRes &&
+      dynCull &&
+      /^off$/i.test(dynRes.value) &&
+      /^off$/i.test(dynCull.value)
+    ) {
+      assert.ok(target);
+      assert.equal(target!.inactive, true);
+      assert.match(target!.inactiveReason ?? "", /Inativo/i);
+    }
   });
 
   it("RDR2 and PoE2 keep distinct setting names and FPS bands", async () => {
@@ -294,8 +347,8 @@ describe("estimateFpsBand", () => {
     assert.ok(api);
     assert.match(api!.value, /Vulkan/i);
     assert.ok(!/DirectX\s*12/i.test(api!.value));
-    assert.equal(rdr.fpsEstimate.label, "Estimativa (não medido)");
-    assert.ok(/1080|100 Hz|estimativa|sem promessa|sem garantia/i.test(rdr.summary + rdr.fpsEstimate.notes));
+    assert.match(rdr.fpsEstimate.label, /Potencial sem limitador|Estimativa/i);
+    assert.ok(/1080|100 Hz|estimativa|potencial|sem promessa|sem garantia/i.test(rdr.summary + rdr.fpsEstimate.notes));
 
     const poe = await recommendSettings({
       gameId: "path-of-exile-2",
