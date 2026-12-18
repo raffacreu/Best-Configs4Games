@@ -81,7 +81,12 @@ jobs:
             esac
           }
 
-          mapfile -t rows < <(gh release view "$TAG" --json assets --jq '.assets[] | "\(.id)\t\(.name)"')
+          # REST numeric asset id (NOT GraphQL node_id like RA_…) — gh release --json
+          # may expose node ids; the Assets PATCH endpoint needs the integer id.
+          mapfile -t rows < <(
+            gh api "/repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" \
+              --jq '.assets[] | "\(.id)\t\(.name)"'
+          )
           failed=0
           for row in "${rows[@]}"; do
             id="${row%%$'\t'*}"
@@ -91,35 +96,29 @@ jobs:
               echo "skip unlabeled: $name"
               continue
             fi
+            if ! [[ "$id" =~ ^[0-9]+$ ]]; then
+              echo "ERROR: non-numeric asset id for $name: $id"
+              failed=$((failed + 1))
+              continue
+            fi
             echo "label[$name] ($id) = $label"
-            # JSON body avoids form-encoding quirks with accents/punctuation.
             if ! printf '%s' "{\"label\":$(jq -cn --arg l "$label" '$l')}" | \
               gh api --method PATCH \
                 -H "Accept: application/vnd.github+json" \
                 "/repos/${GITHUB_REPOSITORY}/releases/assets/${id}" \
                 --input - >/tmp/asset-patch.json
             then
-              echo "WARN: PATCH failed for $name — retry with name+label"
-              if ! printf '%s' "{\"name\":$(jq -cn --arg n "$name" '$n'),\"label\":$(jq -cn --arg l "$label" '$l')}" | \
-                gh api --method PATCH \
-                  -H "Accept: application/vnd.github+json" \
-                  "/repos/${GITHUB_REPOSITORY}/releases/assets/${id}" \
-                  --input - >/tmp/asset-patch.json
-              then
-                echo "ERROR: could not label $name (id=$id)"
-                failed=$((failed + 1))
-                continue
-              fi
+              echo "ERROR: could not label $name (id=$id)"
+              failed=$((failed + 1))
+              continue
             fi
             jq -r '"ok label=\(.label // "null") name=\(.name)"' /tmp/asset-patch.json
           done
 
           echo "Asset label pass done (failures=$failed)"
-          gh release view "$TAG" --json url,name,isDraft,assets \
-            --jq '{url:.url, title:.name, draft:.isDraft, labels:[.assets[]|{name,label}]}'
-          # Body already updated; do not fail the job solely on stubborn asset labels,
-          # but surface a soft failure if every PATCH missed.
-          if [[ "$failed" -gt 0 && "$failed" -eq "${#rows[@]}" ]]; then
-            echo "All asset label PATCHes failed" >&2
-            exit 1
+          gh api "/repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" \
+            --jq '{url:.html_url, title:.name, draft:.draft, labels:[.assets[]|{name,label}]}'
+          # Body notes are authoritative; labels are best-effort UX on the Assets list.
+          if [[ "$failed" -gt 0 ]]; then
+            echo "WARN: $failed asset label PATCH(es) failed; body notes remain authoritative."
           fi
