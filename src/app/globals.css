@@ -1,0 +1,105 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #0b0f0e;
+  --bg-elevated: #121a17;
+  --bg-soft: #18231e;
+  --ink: #e8f2ec;
+  --muted: #8fa398;
+  --faint: #5c6f64;
+  --line: rgba(232, 242, 236, 0.1);
+  --accent: #b6f24a;
+  --accent-ink: #0b1208;
+  --accent-dim: rgba(182, 242, 74, 0.14);
+  --warn: #f0b429;
+  --danger: #ff6b6b;
+  --glow-spot: radial-gradient(
+    1200px 600px at 12% -10%,
+    rgba(182, 242, 74, 0.16),
+    transparent 55%
+  );
+  --grid: linear-gradient(rgba(232, 242, 236, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(232, 242, 236, 0.035) 1px, transparent 1px);
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  color: var(--ink);
+  background: var(--bg);
+  font-family: var(--font-body), "IBM Plex Sans", sans-serif;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.atmosphere {
+  background-image: var(--glow-spot), var(--grid);
+  background-size: auto, 48px 48px;
+  background-position: center, 0 0;
+}
+
+.brand-mark {
+  letter-spacing: -0.04em;
+}
+
+.panel {
+  background: color-mix(in srgb, var(--bg-elevated) 88%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+
+.fade-up {
+  animation: fade-up 0.55s ease both;
+}
+
+.fade-up-delay-1 {
+  animation-delay: 0.08s;
+}
+
+.fade-up-delay-2 {
+  animation-delay: 0.16s;
+}
+
+.fade-up-delay-3 {
+  animation-delay: 0.24s;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulse-soft {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.scan-pulse {
+  animation: pulse-soft 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-up,
+  .scan-pulse {
+    animation: none;
+  }
+}
