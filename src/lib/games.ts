@@ -104,8 +104,8 @@ async function listSteamCommonDirs(): Promise<string[]> {
 }
 
 /**
- * Discover installed games. Real Steam folder scan on Linux when available;
- * otherwise returns a credible demo library for the beta UI.
+ * Discover installed games (Steam folders / demo).
+ * Deferred from primary UX — see ADR 0004. Prefer searchGames() instead.
  */
 export async function discoverGames(): Promise<DetectedGame[]> {
   const dirs = await listSteamCommonDirs();

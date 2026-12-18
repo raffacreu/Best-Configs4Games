@@ -1,19 +1,19 @@
 # Best Configs4Games
 
-Recomenda **gráficos de jogos** a partir do seu hardware e da biblioteca instalada.
+Recomenda **gráficos de jogos** a partir do seu hardware e do nome do jogo que você digitar.
 
 **Beta web** (CachyOS/Linux first). Desktop Windows+Linux fica para depois — ver [`docs/decisions/0001-web-first.md`](docs/decisions/0001-web-first.md).
 
 ## O que faz
 
 1. Detecta hardware (CPU/GPU/RAM/refresh) — sonda Linux com fallback demo
-2. Descobre jogos (pastas Steam) — com biblioteca demo no sandbox
-3. Recomenda settings em três modos:
+2. **Busca o jogo pelo nome** (catálogo + Steam Store público) — favoritos no `localStorage`
+3. Recomenda settings em três modos, com **fontes públicas + cache** e interpretador leve:
    - **Desempenho** — atingir um FPS alvo
    - **Máximo sem perder** — beleza alta segurando 120 / 100 / 60 Hz
    - **Máximo gráfico** — beleza no teto
 
-Perfil detalhado de referência: **Cyberpunk 2077**.
+Sem LLM local pesada / sem Ollama. GPUs com &lt;8 GB VRAM continuam suportadas. Ver [`docs/decisions/0003-hybrid-sources-light-ai.md`](docs/decisions/0003-hybrid-sources-light-ai.md).
 
 ## Rodar local
 
@@ -21,7 +21,17 @@ Perfil detalhado de referência: **Cyberpunk 2077**.
 npm install
 npm run dev
 # abra http://localhost:3000
+# (neste host de teste: http://127.0.0.1:3001)
 ```
+
+Opcional — interpretador remoto gratuito (Groq):
+
+```bash
+cp .env.example .env.local
+# edite GROQ_API_KEY=...
+```
+
+Sem a chave, o app usa só o interpretador estruturado + cache (offline/demo ok).
 
 ```bash
 npm test        # motor de recomendação
@@ -33,10 +43,13 @@ npm start
 
 | Path | Função |
 | --- | --- |
-| `src/components/Studio.tsx` | UI principal |
+| `src/components/Studio.tsx` | UI principal (busca + favoritos + modos) |
+| `src/lib/search.ts` | Busca catálogo + Steam |
+| `src/lib/sources/` | Packs de conhecimento público + cache |
+| `src/lib/ai/interpret.ts` | Interpretador leve (CPU / Groq opcional) |
+| `src/lib/recommend.ts` | Orquestra hybrid recommend |
+| `src/lib/favorites.ts` | Favoritos localStorage |
 | `src/lib/hardware.ts` | Sonda / demo de hardware |
-| `src/lib/games.ts` | Catálogo + discovery |
-| `src/lib/recommend.ts` | Motor dos 3 modos |
 | `docs/decisions/` | ADRs |
 | `AGENTS.md` / `milestone.md` / `todo.md` | Vibecode / agente |
 

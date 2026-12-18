@@ -1,28 +1,31 @@
-# Milestone — Beta 1 (web)
+# Milestone — Beta 1.1 (web rebuild)
 
-**Goal:** Ship a usable web beta of Best Configs4Games that a CachyOS user can open, see hardware + games, and get credible recommendations across three modes.
+**Goal:** Retestable web beta after user rejection of auto-detect + heuristic UI: search + favorites + hybrid public-source recommendations + distinctive brand.
 
 ## In scope
 
-- [x] Next.js web UI (pt-BR), distinctive visual direction
-- [x] Auto hardware probe (Linux best-effort) + demo fallback
-- [x] Game discovery (Steam folders on Linux) + demo library
+- [x] Drop auto game detection from primary UX; type-to-search
+- [x] Favorites via localStorage
+- [x] Hybrid recommend: public knowledge packs + cache + light interpreter (no GPU LLM)
+- [x] Optional free remote AI (Groq) with offline fallback
 - [x] Three modes: Desempenho / Máximo sem perder / Máximo gráfico
-- [x] At least one deep game profile (Cyberpunk 2077) + catalog generics
-- [x] Methodology: `AGENTS.md`, `todo.md`, `milestone.md`, `docs/decisions/`
+- [x] Hardware auto-detect when possible
+- [x] Redesign: brand mark, favicon, expressive fonts, atmosphere, motion
+- [x] Methodology: `AGENTS.md`, `todo.md`, `milestone.md`, `docs/decisions/` (0003, 0004)
 - [x] Tests for recommendation core (`npm test`)
-- [x] README with how to run
+- [x] README with how to run + env
 
 ## Out of scope (later)
 
 - Native desktop shell (Windows + Linux) — see ADR 0001
 - Writing settings into game config files
-- Account / cloud sync
-- Full multi-game expert database
+- Account / cloud sync of favorites
+- Auto Steam library discovery (deferred — ADR 0004)
+- Heavy local LLM / Ollama
 
 ## Definition of done
 
 1. `npm run build` and `npm test` pass
-2. Dev server shows hardware + games + recommendations without manual setup
-3. ADR documents web-first decision
-4. Branch pushed + PR opened for review
+2. Dev server: search → recommend → favorite works without GPU LLM
+3. ADRs 0003 + 0004 document the pivot
+4. Same PR branch updated for review

@@ -1,26 +1,27 @@
 # todo.md
 
-## Now / beta
+## Now / beta 1.1
 
-- [x] Bootstrap Next.js app + tooling
-- [x] Hardware probe + demo profile
-- [x] Game discovery + demo library
-- [x] Recommendation engine (3 modes, Cyberpunk depth)
-- [x] Studio UI (hardware → games → modes → settings)
-- [x] Methodology artifacts + ADR web-first
-- [x] Unit tests for recommendations
-- [x] Capture demo screenshots/video for Project media
-- [x] Open PR for review
+- [x] Replace auto game list with type-to-search UX
+- [x] Favorites (localStorage)
+- [x] Hybrid sources + cache packs + light interpreter
+- [x] Optional GROQ_API_KEY path + offline fallback
+- [x] Brand redesign (mark, favicon, fonts, asphalt/signal-yellow)
+- [x] ADRs 0003 / 0004 + methodology refresh
+- [x] Unit tests for hybrid recommend
+- [x] Push to existing PR branch
 
 ## Next
 
 - [ ] Apply recommended settings to game config files (Linux paths first)
-- [ ] Expand deep profiles: Elden Ring, CS2, BG3
+- [ ] Expand deep knowledge packs (more titles + fresher citations)
+- [ ] Revisit Steam library discovery as optional secondary
 - [ ] Windows game discovery (Steam + Xbox PC)
 - [ ] Optional Tauri/Electron shell if packaging friction stays low
 - [ ] Refresh-rate aware “Máximo sem perder” presets UI (120/100/60 chips tied to monitor)
 
 ## Parked
 
-- Online community presets
+- Paid cloud sync for favorites
 - GPU vendor SDK hooks (NVAPI / ADL)
+- Local Ollama / heavy LLM path (explicitly rejected for VRAM &lt;8 GB users)

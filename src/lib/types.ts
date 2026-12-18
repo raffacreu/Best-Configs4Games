@@ -21,6 +21,27 @@ export type GameCatalogEntry = {
   settingKeys: string[];
 };
 
+/** Result from type-to-search (catalog + optional Steam). */
+export type GameSearchHit = {
+  id: string;
+  name: string;
+  steamAppId?: number;
+  genre?: string;
+  engine?: string;
+  demanding?: GameCatalogEntry["demanding"];
+  source: "catalog" | "steam" | "favorite";
+  settingKeys?: string[];
+};
+
+export type FavoriteGame = {
+  id: string;
+  name: string;
+  steamAppId?: number;
+  genre?: string;
+  demanding?: GameCatalogEntry["demanding"];
+  savedAt: string;
+};
+
 export type DetectedGame = GameCatalogEntry & {
   installed: boolean;
   installPath?: string;
@@ -38,6 +59,14 @@ export type SettingRecommendation = {
   rationale: string;
 };
 
+export type RecommendationSource = {
+  id: string;
+  title: string;
+  kind: "cache" | "community" | "review" | "wiki" | "store" | "ai";
+  url?: string;
+  note?: string;
+};
+
 export type RecommendationResult = {
   mode: RecommendMode;
   targetFps: number;
@@ -45,4 +74,9 @@ export type RecommendationResult = {
   summary: string;
   settings: SettingRecommendation[];
   hardwareTier: "entry" | "mid" | "high" | "ultra";
+  gameName: string;
+  gameId: string;
+  interpreter: "structured" | "remote-free";
+  sources: RecommendationSource[];
+  offline: boolean;
 };

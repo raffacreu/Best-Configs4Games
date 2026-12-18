@@ -16,12 +16,9 @@ export default {
         line: "var(--line)",
       },
       fontFamily: {
-        display: ["var(--font-display)", "Syne", "sans-serif"],
-        body: ["var(--font-body)", "IBM Plex Sans", "sans-serif"],
-        mono: ["var(--font-mono)", "IBM Plex Mono", "monospace"],
-      },
-      boxShadow: {
-        accent: "0 0 0 1px rgba(182, 242, 74, 0.35)",
+        display: ["var(--font-display)", "Bebas Neue", "sans-serif"],
+        body: ["var(--font-body)", "Outfit", "sans-serif"],
+        mono: ["var(--font-mono)", "JetBrains Mono", "monospace"],
       },
     },
   },

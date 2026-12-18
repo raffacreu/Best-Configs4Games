@@ -6,6 +6,9 @@ export const dynamic = "force-dynamic";
 
 type Body = {
   gameId?: string;
+  gameName?: string;
+  steamAppId?: number;
+  genre?: string;
   mode?: RecommendMode;
   targetFps?: number;
   hardware?: HardwareProfile;
@@ -19,9 +22,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "JSON inválido" }, { status: 400 });
   }
 
-  if (!body.gameId || !body.mode || !body.hardware) {
+  if ((!body.gameId && !body.gameName) || !body.mode || !body.hardware) {
     return NextResponse.json(
-      { error: "Campos obrigatórios: gameId, mode, hardware" },
+      { error: "Campos obrigatórios: gameId ou gameName, mode, hardware" },
       { status: 400 },
     );
   }
@@ -36,8 +39,11 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = recommendSettings({
+    const result = await recommendSettings({
       gameId: body.gameId,
+      gameName: body.gameName,
+      steamAppId: body.steamAppId,
+      genre: body.genre,
       hardware: body.hardware,
       mode: body.mode,
       targetFps: body.targetFps,

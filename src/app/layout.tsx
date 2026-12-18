@@ -1,20 +1,20 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans, Syne } from "next/font/google";
+import { Bebas_Neue, JetBrains_Mono, Outfit } from "next/font/google";
 import "./globals.css";
 
-const display = Syne({
+const display = Bebas_Neue({
   variable: "--font-display",
   subsets: ["latin"],
-  weight: ["600", "700", "800"],
+  weight: "400",
 });
 
-const body = IBM_Plex_Sans({
+const body = Outfit({
   variable: "--font-body",
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["400", "500", "600", "700"],
 });
 
-const mono = IBM_Plex_Mono({
+const mono = JetBrains_Mono({
   variable: "--font-mono",
   subsets: ["latin"],
   weight: ["400", "500"],
@@ -23,7 +23,10 @@ const mono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: "Best Configs4Games",
   description:
-    "Detecta hardware e jogos, recomenda gráficos em Desempenho, Máximo sem perder FPS e Máximo gráfico.",
+    "Busque um jogo, salve favoritos e receba gráficos em Desempenho, Máximo sem perder e Máximo gráfico — fontes públicas + interpretador leve.",
+  icons: {
+    icon: "/icon.svg",
+  },
 };
 
 export default function RootLayout({

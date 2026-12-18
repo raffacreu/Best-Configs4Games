@@ -2,7 +2,7 @@
 
 ## Product
 
-Web app that auto-detects hardware + installed games and recommends graphics settings in three modes:
+Web app that recommends graphics settings from **typed game search** + detected hardware, in three modes:
 
 1. **Desempenho** — hit a user FPS target
 2. **Máximo sem perder** — prettiest settings that still hold 120 / 100 / 60 Hz
@@ -10,22 +10,28 @@ Web app that auto-detects hardware + installed games and recommends graphics set
 
 Primary user: CachyOS / Linux gamer. Windows support is designed for later (see `docs/decisions`).
 
+**Beta UX (post-feedback):** no auto game detection in the UI. User searches by name, can **favorite** games (localStorage), and gets recommendations from **public sources + cache** with a **light** interpreter — never a heavy local LLM / no Ollama requirement. GPUs under 8 GB VRAM must still use the app.
+
 ## Stack
 
 - Next.js (App Router) + TypeScript + Tailwind
 - Portuguese UI copy (`pt-BR`)
-- Recommendation logic in `src/lib/recommend.ts` (pure, testable)
-- Hardware / game discovery: Linux probe with demo fallback (`src/lib/hardware.ts`, `src/lib/games.ts`)
+- Hybrid recommend: `src/lib/sources/*` + `src/lib/ai/interpret.ts` + `src/lib/recommend.ts`
+- Search: `src/lib/search.ts` → `/api/games/search`
+- Hardware probe: Linux best-effort + demo fallback (`src/lib/hardware.ts`)
+- Optional free remote AI: `GROQ_API_KEY` (Groq llama-3.1-8b-instant); graceful offline fallback
 
 ## Commands
 
 ```bash
 npm install
-npm run dev      # http://localhost:3000
+npm run dev      # http://localhost:3000 (or -p 3001)
 npm test        # recommendation unit tests
 npm run lint
 npm run build
 ```
+
+Optional: copy `.env.example` → `.env.local` and set `GROQ_API_KEY` for the free remote interpreter.
 
 ## Agent skills
 
@@ -43,6 +49,7 @@ Do **not** copy skill text into this repo.
 - Deploy or force-push `main` without explicit user ask
 - Invent Windows-native installers in this beta unless scoped
 - Fake “AI chatbot” chrome — this is a config tool, not a chat product
+- Require Ollama / local GPU LLM / paid API for core recommendations
 
 ## Methodology files
 
@@ -55,7 +62,7 @@ Do **not** copy skill text into this repo.
 
 ## Visual direction
 
-> Atelier de performance — deep ink canvas, acid-mint accent, Syne display + IBM Plex body. No purple-indigo SaaS look, no cream+terracotta, no glow spam.
+> Bancada de FPS — asphalt canvas, signal-yellow accent, cool steel secondary, Bebas Neue display + Outfit body + JetBrains Mono. Gauge “4” brand mark. No purple-indigo SaaS look, no cream+terracotta, no glow spam, no card-heavy hero.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
