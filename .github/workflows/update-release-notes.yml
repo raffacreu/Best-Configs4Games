@@ -64,33 +64,62 @@ jobs:
           TAG: ${{ steps.meta.outputs.tag }}
         run: |
           set -euo pipefail
-          # name substring → label (shown next to the file on the Release page)
+          # ASCII hyphens only - em-dashes in -f form fields can 404 on the Assets API.
           label_for() {
             case "$1" in
-              *setup*.exe) echo "Windows — instalador NSIS (atalhos Menu Iniciar/Desktop)" ;;
-              *portable*.exe) echo "Windows — portable (roda sem instalar)" ;;
-              *.AppImage) echo "Linux — AppImage (qualquer distro x86_64)" ;;
-              *.deb) echo "Linux — pacote Debian/Ubuntu (.deb)" ;;
-              *.rpm) echo "Linux — pacote Fedora/RHEL (.rpm)" ;;
-              *aur-pkgbuild*.zip|*aur*.zip) echo "Arch/CachyOS — PKGBUILD AUR-ready (zip)" ;;
-              *standalone*.tar.gz) echo "Standalone Node — servidor Next.js (precisa Node 20+)" ;;
+              *setup*.exe) echo "Windows - instalador NSIS (atalhos Menu Iniciar/Desktop)" ;;
+              *portable*.exe) echo "Windows - portable (roda sem instalar)" ;;
+              *.AppImage) echo "Linux - AppImage (qualquer distro x86_64)" ;;
+              *.deb) echo "Linux - pacote Debian/Ubuntu (.deb)" ;;
+              *.rpm) echo "Linux - pacote Fedora/RHEL (.rpm)" ;;
+              *aur-pkgbuild*.zip|*aur*.zip) echo "Arch/CachyOS - PKGBUILD AUR-ready (zip)" ;;
+              *standalone*.tar.gz) echo "Standalone Node - servidor Next.js (precisa Node 20+)" ;;
               *standalone*.sha256) echo "Checksum SHA-256 do standalone" ;;
               *.sha256) echo "Checksum SHA-256" ;;
-              *.pkg.tar.zst|*pkg.tar.*) echo "Arch — pacote binário (.pkg.tar.zst)" ;;
+              *.pkg.tar.zst|*pkg.tar.*) echo "Arch - pacote binario (.pkg.tar.zst)" ;;
               *) echo "" ;;
             esac
           }
 
-          gh release view "$TAG" --json assets --jq '.assets[] | "\(.id)\t\(.name)"' | while IFS=$'\t' read -r id name; do
+          mapfile -t rows < <(gh release view "$TAG" --json assets --jq '.assets[] | "\(.id)\t\(.name)"')
+          failed=0
+          for row in "${rows[@]}"; do
+            id="${row%%$'\t'*}"
+            name="${row#*$'\t'}"
             label="$(label_for "$name")"
             if [[ -z "$label" ]]; then
               echo "skip unlabeled: $name"
               continue
             fi
-            echo "label[$name] = $label"
-            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/assets/${id}" \
-              -f label="$label" >/dev/null
+            echo "label[$name] ($id) = $label"
+            # JSON body avoids form-encoding quirks with accents/punctuation.
+            if ! printf '%s' "{\"label\":$(jq -cn --arg l "$label" '$l')}" | \
+              gh api --method PATCH \
+                -H "Accept: application/vnd.github+json" \
+                "/repos/${GITHUB_REPOSITORY}/releases/assets/${id}" \
+                --input - >/tmp/asset-patch.json
+            then
+              echo "WARN: PATCH failed for $name — retry with name+label"
+              if ! printf '%s' "{\"name\":$(jq -cn --arg n "$name" '$n'),\"label\":$(jq -cn --arg l "$label" '$l')}" | \
+                gh api --method PATCH \
+                  -H "Accept: application/vnd.github+json" \
+                  "/repos/${GITHUB_REPOSITORY}/releases/assets/${id}" \
+                  --input - >/tmp/asset-patch.json
+              then
+                echo "ERROR: could not label $name (id=$id)"
+                failed=$((failed + 1))
+                continue
+              fi
+            fi
+            jq -r '"ok label=\(.label // "null") name=\(.name)"' /tmp/asset-patch.json
           done
 
-          echo "Asset labels updated"
-          gh release view "$TAG" --json url,name,isDraft --jq '"\(.url) title=\(.name) draft=\(.isDraft)"'
+          echo "Asset label pass done (failures=$failed)"
+          gh release view "$TAG" --json url,name,isDraft,assets \
+            --jq '{url:.url, title:.name, draft:.isDraft, labels:[.assets[]|{name,label}]}'
+          # Body already updated; do not fail the job solely on stubborn asset labels,
+          # but surface a soft failure if every PATCH missed.
+          if [[ "$failed" -gt 0 && "$failed" -eq "${#rows[@]}" ]]; then
+            echo "All asset label PATCHes failed" >&2
+            exit 1
+          fi
