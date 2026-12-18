@@ -1,0 +1,66 @@
+name: Release standalone
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install & pack
+        run: |
+          npm ci
+          npm test
+          npm run release:pack
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          TGZ=$(ls dist/best-configs4games-*-standalone.tar.gz | head -1)
+          SUM="${TGZ}.sha256"
+          SHA=$(cut -d' ' -f1 "$SUM")
+          BASE=$(basename "$TGZ")
+          DIR="${BASE%.tar.gz}"
+          cat > /tmp/release-notes.md <<EOF
+          ## Best Configs4Games \`${TAG}\`
+
+          Beta web standalone (Next.js). Requer **Node.js 20+**.
+
+          ### Artefato
+
+          - \`${BASE}\`
+          - SHA256: \`${SHA}\`
+
+          ### Como rodar
+
+          \`\`\`bash
+          tar -xzf ${BASE}
+          cd ${DIR}
+          PORT=3000 node server.js
+          # http://127.0.0.1:3000
+          \`\`\`
+
+          Detalhes: [README.md](https://github.com/raffacreu/Best-Configs4Games/blob/${TAG}/README.md).
+          EOF
+          # Strip accidental leading spaces from the YAML-indented heredoc
+          sed -i 's/^          //' /tmp/release-notes.md
+          gh release create "$TAG" "$TGZ" "$SUM" \
+            --title "${TAG} — beta standalone" \
+            --notes-file /tmp/release-notes.md \
+            --prerelease \
+            --verify-tag
